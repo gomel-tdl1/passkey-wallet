@@ -1,0 +1,23 @@
+{
+  "name": "passkey-wallet",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "pnpm lint && pnpm typecheck && pnpm check:tests && pnpm test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "check:tests": "node tools/check-test-placement.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.10.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
