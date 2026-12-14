@@ -31,9 +31,10 @@ If the code needs to differ from the spec, the user approves a spec change first
 
 ## Learning pages
 
-The user is learning these technologies. `docs/learn/` has one page for each: why we chose it, how we
-use it, and what happens when it fails. A task that adds or changes a technology is not finished until
-its page is up to date. Write for a beginner, and check facts against official sources.
+`docs/learn/README.md` lists the topics the user is learning. Each has one page: why we chose it, how
+we use it, and what happens when it fails. A task that changes one of these topics is not finished
+until its page is up to date. Familiar tools, such as Hardhat or React, get no page. Write for a
+beginner, and check facts against official sources.
 
 ## Folders
 

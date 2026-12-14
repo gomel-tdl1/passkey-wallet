@@ -30,10 +30,10 @@ product code or tests. The only files you edit are in `docs/`.
 
 All agents share this folder. Never switch branches or edit files while another agent works.
 
-## Before a spec introduces a new technology
+## Before a spec introduces a learning topic
 
-The user is learning these technologies, so the idea comes before the code. Before the first task
-that uses one, copy `docs/learn/_template.md`, write the first four sections, and add the page to
+`docs/learn/README.md` lists the topics the user wants to learn. Only these get a page; ask before
+adding a topic. For them, the idea comes before the code. Before the first task that uses one, copy `docs/learn/_template.md`, write the first four sections, and add the page to
 `docs/learn/README.md`. Commit it to the spec branch as `docs: ...` and push, so the editor starts
 from it. Give the user the link and a short summary, and answer questions before you start the
 editor.
@@ -61,7 +61,7 @@ exists.
    one with the brief, the pull request, and the findings.
 5. **Limit.** One round is one review followed by fixes. After three failed rounds, stop. Tell
    the user what keeps failing and offer choices, such as a stronger model or a smaller task.
-6. **Document.** After both reviews say `APPROVED`, complete the learning pages this task affects:
+6. **Document.** After both reviews say `APPROVED`, complete the learning pages this task affects, if any:
    how we use it, what can go wrong, with links to our code and tests. Commit them to the task
    branch as `docs: ...`, push, and wait for CI, so they are part of the same pull request.
    Then ask `spec-reviewer` to check only that commit: every claim and link must match the code.

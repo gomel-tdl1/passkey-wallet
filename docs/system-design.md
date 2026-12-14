@@ -363,7 +363,7 @@ passkeys require HTTPS and do not work with a bare IP address.
 | Opus for the orchestrator, Haiku for the editor | Lower token cost |
 | Test-driven development | Tests first, code later |
 | One pull request per task; the same editor fixes review findings | The editor keeps its context, and the history stays reviewable |
-| A learning page for every technology | The user is learning them, so every step must be understandable |
+| Learning pages for new topics only: ERC-4337, passkeys, Temporal, post-quantum | Familiar tools need no explanation |
 | Tests live in `tests/` folders | Keeps source folders free of test files |
 
 **Made by Claude, please check**
@@ -409,7 +409,7 @@ CLAUDE.md                     project rules and commands
 .claude/settings.json         blocks agents from reading .env files
 .github/workflows/ci.yml      runs the same checks as `pnpm check`
 docs/system-design.md         this file
-docs/learn/                   one beginner page per technology: why, how, and failures
+docs/learn/                   one page per topic the user is learning: why, how, and failures
 docs/specs/NNN-name/spec.md   what to build and how we know it is done
 docs/specs/NNN-name/tasks.md  ordered tasks and their status
 ```
@@ -457,7 +457,7 @@ a technical block.
 1. **Spec:** written with the user. No code before the user approves it.
 2. **Tasks:** small steps, each with a check that proves it is done.
 3. **Build and review:** one pull request per task, see below.
-4. **Document and explain:** every technology has a page in `docs/learn/` that says why we chose it,
+4. **Document and explain:** every topic the user is learning has a page in `docs/learn/` that says why we chose it,
    how we use it, and what happens when it fails. The idea is written before the code, and the rest
    with the task that builds it. Then the orchestrator says what changed and which concept it
    shows, then waits for the user. With the user's approval it merges the pull request.
