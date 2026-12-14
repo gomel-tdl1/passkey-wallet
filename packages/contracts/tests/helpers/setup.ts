@@ -32,6 +32,7 @@ export async function setup() {
   const { viem, networkHelpers } = await network.create('local')
   const publicClient = await viem.getPublicClient()
   const [bundler] = await viem.getWalletClients()
+  if (!bundler) throw new Error('The test network has no accounts')
 
   for (const [address, code] of Object.entries(entryPointFixture)) {
     await networkHelpers.setCode(address, code)
@@ -166,11 +167,27 @@ export async function submit(
     address: ENTRY_POINT_ADDRESS,
     abi: entryPoint09Abi,
     eventName: 'UserOperationEvent',
-    blockNumber: receipt.blockNumber,
+    fromBlock: receipt.blockNumber,
+    toBlock: receipt.blockNumber,
   })
   const hashOfOperation = userOperationHash(operation)
   const event = events.find((log) => log.args.userOpHash === hashOfOperation)
   if (!event) throw new Error('handleOps did not emit UserOperationEvent for this operation')
+  if (event.args.success === undefined) throw new Error('UserOperationEvent has no success flag')
 
   return { success: event.args.success }
+}
+
+// Asserts that handleOps rejects the operation with FailedOp(0, reason), the EntryPoint's error.
+export async function expectFailedOp(
+  context: Context,
+  promise: Promise<unknown>,
+  reason: string,
+): Promise<void> {
+  await context.viem.assertions.revertWithCustomErrorWithArgs(
+    promise,
+    { address: ENTRY_POINT_ADDRESS, abi: entryPoint09Abi },
+    'FailedOp',
+    [0n, reason],
+  )
 }

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseEther } from 'viem'
-import { entryPoint09Abi } from 'viem/account-abstraction'
 import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import { createPasskey } from './helpers/passkey.ts'
 import {
@@ -9,6 +8,7 @@ import {
   type Context,
   createWallet,
   encodeExecute,
+  expectFailedOp,
   setup,
   signOperation,
   submit,
@@ -27,15 +27,6 @@ function paymentTo(recipient: `0x${string}`) {
 
 async function balanceOf(context: Context, address: `0x${string}`) {
   return context.publicClient.getBalance({ address })
-}
-
-async function expectFailedOp(context: Context, promise: Promise<unknown>, reason: string) {
-  await context.viem.assertions.revertWithCustomErrorWithArgs(
-    promise,
-    { abi: entryPoint09Abi },
-    'FailedOp',
-    [0n, reason],
-  )
 }
 
 test('first operation deploys the wallet and sends ETH', async () => {
@@ -169,7 +160,8 @@ test('does not let others execute', async () => {
   const passkey = createPasskey()
   const wallet = await createWallet(context, passkey, { funded: parseEther('1'), deployed: true })
   const recipient = freshAddress()
-  const [, stranger] = await context.viem.getWalletClients()
+  const stranger = (await context.viem.getWalletClients())[1]
+  assert.ok(stranger)
 
   await context.viem.assertions.revertWithCustomError(
     stranger.sendTransaction({ to: wallet.address, data: paymentTo(recipient) }),

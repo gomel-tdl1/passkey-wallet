@@ -26,6 +26,10 @@ export function createPasskey(): Passkey {
         flag,
       })
       const { r, s } = P256.sign({ payload, privateKey, hash: true })
+      const { challengeIndex, typeIndex } = metadata
+      if (challengeIndex === undefined || typeIndex === undefined) {
+        throw new Error('getSignPayload did not return the client data indexes')
+      }
 
       return encodeAbiParameters(
         [
@@ -39,8 +43,8 @@ export function createPasskey(): Passkey {
         [
           pad(toHex(r), { size: 32 }),
           pad(toHex(s), { size: 32 }),
-          BigInt(metadata.challengeIndex),
-          BigInt(metadata.typeIndex),
+          BigInt(challengeIndex),
+          BigInt(typeIndex),
           metadata.authenticatorData,
           metadata.clientDataJSON,
         ],
