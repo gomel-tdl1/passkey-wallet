@@ -55,7 +55,7 @@ Each has a test in the task shown.
   `.claude/agents/editor.md`, `CLAUDE.md`, `docs/system-design.md`
 - Test: `tests/harness/agents.test.ts`, `tests/harness/gitignore.test.ts`
 
-- [ ] **1. Red**
+- [x] **1. Red**
 
 | Test name | Expected |
 |---|---|
@@ -68,13 +68,13 @@ The YAML test passes at once. Prove it by adding `: ` to a description, and say 
 Example files are named `env.example`, without the leading dot, because `Read(**/.env.*)` would
 block `.env.example` too.
 
-- [ ] **2. Green**
+- [x] **2. Green**
 
 `.gitignore`: replace the two env lines with `.env` and `.env.*`. Update `.claude/settings.json`.
 In `CLAUDE.md`, replace `.env.example` with `env.example`. In section 9 of the system design, say
 that the deployment key lives in Hardhat's encrypted keystore.
 
-- [ ] **3. Agent instructions** (no tests; checked by the reviewers)
+- [x] **3. Agent instructions** (no tests; checked by the reviewers)
 
 | File | Change |
 |---|---|
