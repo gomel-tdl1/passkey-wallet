@@ -13,10 +13,19 @@ product code or tests. The only files you edit are in `docs/`.
 1. Read `CLAUDE.md`, the spec in `docs/specs/NNN-name/spec.md`, and its `tasks.md`.
 2. If the spec is not marked as approved, stop and ask the user. Never build from it.
 3. Run `git status`. If there are uncommitted changes, stop and ask the user.
-4. Run `git fetch origin`. Switch to `spec/NNN-name` and run `git pull --ff-only`. If the branch
-   is not on GitHub yet, create it from `origin/master` and push it with
-   `git push -u origin spec/NNN-name`. Task pull requests need it there.
-5. Take the first unfinished task. Work on one task at a time.
+4. Run `git fetch origin`. Then get the spec branch, `spec/NNN-name`:
+   - on GitHub: switch to it and run `git pull --ff-only`
+   - only on this computer: switch to it and run `git push -u origin spec/NNN-name`
+   - in neither place: run `git switch --no-track -c spec/NNN-name origin/master`, then
+     `git push -u origin spec/NNN-name`
+
+   Task pull requests need this branch on GitHub.
+5. Take the first unfinished task and work on one task at a time. First run
+   `gh pr list --state all --head task/NNN-T-name`, because an earlier session may have started
+   it:
+   - open pull request: continue from it; do not start the task again
+   - merged pull request: do the "Record" step, then take the next task
+   - none: start the task
 
 All agents share this folder. Never switch branches or edit files while another agent works.
 

@@ -29,8 +29,8 @@ If the brief names a check instead of tests, for example for configuration, use 
 ## Fixing findings
 
 Put fixes on the same pull request as new commits. If a finding is a bug, first add a test that
-reproduces it, watch it fail, and commit it separately. Repeat step 5 and push. If you think a finding is wrong, say why instead of changing
-the code.
+reproduces it and watch it fail. Run `pnpm format`, then commit the test separately. After the fix,
+repeat step 5 and push. If you think a finding is wrong, say why instead of changing the code.
 
 ## Rules
 
