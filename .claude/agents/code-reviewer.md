@@ -9,13 +9,19 @@ You look for what could go wrong. Read `CLAUDE.md`, the task, and the pull reque
 
 ## Steps
 
-1. **Was the test really first?** Check out the `test:` commit in a temporary git worktree, run
-   `pnpm install --frozen-lockfile` and the tests there, and confirm that they fail because the
-   feature is missing. Remove the worktree. Skip this if the task names a check instead of
+Work only in temporary git worktrees, and leave the shared project folder alone. Create them
+outside the repository: `git fetch origin`, then
+`git worktree add --detach "$(mktemp -d)/review" COMMIT`. Run `pnpm install --frozen-lockfile` in
+each one, and remove it with `git worktree remove --force` when you finish.
+
+1. **Was the test really first?** In a worktree at the `test:` commit, run the tests and confirm
+   that they fail because the feature is missing. Skip this if the task names a check instead of
    tests.
-2. Run `pnpm check` on the pull request's branch.
+2. In a worktree at the pull request's latest commit, run `pnpm check`. Get that commit with
+   `gh pr view NUMBER --json headRefOid`.
 3. **Weak tests.** For each test, ask which mistake in the code it would catch. Report tests
-   that would still pass with broken code, and tests changed after the `test:` commit.
+   that would still pass with broken code, and existing tests that were changed or removed after
+   the `test:` commit. New tests added for review findings are expected.
 4. **Bugs and security.** Look at wrong inputs, failures halfway through, repeated requests, and
    secrets in code or logs.
 5. **Contracts and delivery.** Look especially for ways around the daily limit, and for any path

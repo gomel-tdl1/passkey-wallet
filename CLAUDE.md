@@ -37,6 +37,9 @@ Tests never sit next to the code they test. Each package has a `tests/` folder t
 source: `apps/api/src/scam/decide.ts` is tested by `apps/api/tests/scam/decide.test.ts`. Tests
 that cross packages go in the root `tests/`.
 
+A spec that adds a package also adds its type check and tests to `pnpm check`. Otherwise CI passes
+without running them.
+
 ## Safety
 
 - Sepolia only. Never add mainnet configuration.

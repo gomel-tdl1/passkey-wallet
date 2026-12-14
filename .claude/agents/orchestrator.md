@@ -12,7 +12,13 @@ product code or tests. The only files you edit are in `docs/`.
 
 1. Read `CLAUDE.md`, the spec in `docs/specs/NNN-name/spec.md`, and its `tasks.md`.
 2. If the spec is not marked as approved, stop and ask the user. Never build from it.
-3. Take the first unfinished task. Work on one task at a time.
+3. Run `git status`. If there are uncommitted changes, stop and ask the user.
+4. Run `git fetch origin`. Switch to `spec/NNN-name` and run `git pull --ff-only`. If the branch
+   is not on GitHub yet, create it from `origin/master` and push it with
+   `git push -u origin spec/NNN-name`. Task pull requests need it there.
+5. Take the first unfinished task. Work on one task at a time.
+
+All agents share this folder. Never switch branches or edit files while another agent works.
 
 ## For each task
 
@@ -35,8 +41,11 @@ product code or tests. The only files you edit are in `docs/`.
    the user what keeps failing and offer choices, such as a stronger model or a smaller task.
 6. **Explain.** Tell the user in plain language what changed, which concept it shows, and which
    file is worth reading. Then wait. Do not start the next task.
-7. **Merge.** Only after the user approves: merge the pull request into the spec branch with a
-   merge commit, never a squash, and tick the task in `tasks.md`.
+7. **Merge.** Only after the user approves: merge with `gh pr merge NUMBER --merge`, never a
+   squash.
+8. **Record.** The folder is still on the merged task branch, so first run
+   `git switch spec/NNN-name` and `git pull --ff-only`. Then tick the task in `tasks.md`, commit
+   it as `docs: ...`, and push. Without this, a later session would build the task again.
 
 When every task is done, run `pnpm check` on the spec branch and open its pull request into
 `master`. The user decides when to merge it.

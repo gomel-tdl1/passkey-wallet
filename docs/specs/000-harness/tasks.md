@@ -230,3 +230,22 @@ Commit: `ci: run pnpm check on pull requests`
 Push `spec/000-harness` and open a pull request into `master`. Run spec-reviewer and
 code-reviewer on it. Expected: CI passes and both reviewers end with `APPROVED`. The user
 merges it.
+
+---
+
+### Review fixes
+
+Found by the code reviewer on pull request 1. Numbers match its comment.
+
+- [x] 1. Vitest runs every file name that the placement check accepts
+- [x] 2. A misplaced test that git already tracks is covered by a test
+- [x] 3. Tests require each agent's description, first line, and instructions
+- [x] 4. The orchestrator pushes the spec branch; the editor starts from the copy on GitHub
+- [x] 5. After a merge, the orchestrator updates the spec branch, then ticks, commits, and pushes
+- [x] 6. The editor formats before the `test:` commit and pushes only what it checked
+- [x] 7. Review worktrees are created outside the repository
+- [x] 8. The code reviewer checks the pull request's latest commit
+- [ ] 9. Spec 001 adds its type check and contract tests to `pnpm check` (rule is in `CLAUDE.md`)
+- [ ] 10. Ignore and block other `.env` files. Changes the spec, so the user decides
+- [x] 11. Tests do not depend on the developer's commit signing settings
+- [x] 12. The orchestrator's full tool list is tested

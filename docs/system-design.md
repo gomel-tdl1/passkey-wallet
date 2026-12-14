@@ -505,7 +505,7 @@ No product code is written before a test that needs it.
 |---|---|---|
 | 1. Red | The editor writes the test cases from the brief and runs them. They must fail because the feature is missing, not because of a typo | Failing output in the report, and a `test:` commit |
 | 2. Green | The editor writes the least code that makes them pass | Passing output, and a `feat:` or `fix:` commit |
-| 3. Refactor | The editor cleans up while the tests stay green | `pnpm check` passes |
+| 3. Refactor | The editor cleans up while the tests stay green | A `refactor:` commit if anything changed, and `pnpm check` passes |
 
 - Tests are not changed in the green step. If a test is wrong, the editor stops and reports it.
 - The code reviewer runs the `test:` commit in a temporary checkout to confirm that it fails.
@@ -520,7 +520,7 @@ If the code needs to differ from the spec, the spec is changed and approved firs
 | Spec | Result | Done when |
 |---|---|---|
 | 000 Harness | Workspace, agents, templates, CI | Checks pass on the empty workspace |
-| 001 Contracts | Wallet and factory on Sepolia | Tests cover valid and invalid signatures, and every daily limit rule |
+| 001 Contracts | Wallet and factory on Sepolia | Tests cover valid and invalid signatures, and every daily limit rule. `pnpm check` runs them |
 | 002 Passkey wallet | Create, open, fund, and send directly | A Face ID transfer is visible on Etherscan |
 | 003 Scam check | Providers, decision, warning | Flagged, unavailable, and unreported cases all work |
 | 004 Temporal delivery | Workflow, timeline, failure switch | The worker is stopped midway, and the transfer completes exactly once. A "Try again" with a changed recipient or amount is refused. An expired transfer can be cancelled |
