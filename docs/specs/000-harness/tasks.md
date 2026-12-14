@@ -43,7 +43,7 @@ Each case has a test in the task shown.
 **Produces:** `pnpm check`, `pnpm format`, and
 `findMisplacedTests(files: string[]): string[]`
 
-- [ ] **1. Add the configuration**
+- [x] **1. Add the configuration**
 
 `package.json`: name `passkey-wallet`, private, `"type": "module"`,
 `"packageManager": "pnpm@11.23.0"`, `"engines": { "node": ">=24" }`.
@@ -72,7 +72,7 @@ Dev dependencies: `@biomejs/biome` 2.6.11, `@types/node` 24.10.1, `typescript` 7
 Run `pnpm install && pnpm lint`. Expected: no errors.
 Commit: `chore: add workspace configuration`
 
-- [ ] **2. Write the failing tests**
+- [x] **2. Write the failing tests**
 
 ```ts
 test('flags tests next to source code', () => {
@@ -117,7 +117,7 @@ error output:
 Run `pnpm test`. Expected: FAIL, because `tools/check-test-placement.ts` does not exist.
 Commit: `test: cover test placement check`
 
-- [ ] **3. Implement `tools/check-test-placement.ts`**
+- [x] **3. Implement `tools/check-test-placement.ts`**
 
 Export `findMisplacedTests`. When run directly (`import.meta.main`), read paths from
 `git ls-files -z --cached --others --exclude-standard` in the current folder, skip paths that
