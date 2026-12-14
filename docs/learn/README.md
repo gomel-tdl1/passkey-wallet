@@ -6,9 +6,9 @@ why we chose it, how we use it, and what happens when it fails.
 | Page | Arrives with |
 |---|---|
 | [ERC-4337: smart accounts](erc-4337.md) | Spec 001 |
-| OpenZeppelin Contracts | Spec 001 |
-| Passkeys and P-256 | Spec 001, completed in 002 |
-| Hardhat | Spec 001 |
+| [OpenZeppelin Contracts: tested building blocks](openzeppelin.md) | Spec 001 |
+| [Passkeys: a key you never see or type](passkeys.md) | Spec 001, completed in 002 |
+| [Hardhat: a workshop for contracts](hardhat.md) | Spec 001 |
 | NestJS, Postgres and Drizzle | Spec 002 |
 | Scam providers | Spec 003 |
 | Temporal | Spec 004 |
