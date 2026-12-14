@@ -5,8 +5,13 @@ import { expect, test } from 'vitest'
 const projectRoot = resolve(import.meta.dirname, '../..')
 
 // git check-ignore exits 0 when the path is ignored and 1 when it is not.
+// Only this repository's rules count, even for tracked files, so the developer's global ignore file is off.
 function ignoreStatus(path: string): number | null {
-  return spawnSync('git', ['check-ignore', '--quiet', path], { cwd: projectRoot }).status
+  return spawnSync(
+    'git',
+    ['-c', 'core.excludesFile=/dev/null', 'check-ignore', '--no-index', '--quiet', path],
+    { cwd: projectRoot },
+  ).status
 }
 
 test.each(['.env', '.env.local', '.env.production', 'apps/api/.env.development.local'])(
