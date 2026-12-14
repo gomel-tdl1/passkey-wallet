@@ -12,12 +12,14 @@ test('deploys the wallet at the predicted address', async () => {
     deployed: false,
   })
 
+  // viem returns undefined, not '0x', for an address with no code. Check that first.
+  assert.equal(await context.publicClient.getCode({ address }), undefined)
+
   const hash = await context.factory.write.cloneAndInitialize([initData])
   await context.publicClient.waitForTransactionReceipt({ hash })
 
   const code = await context.publicClient.getCode({ address })
-  assert.notEqual(code, undefined)
-  assert.notEqual(code, '0x')
+  assert.ok(code)
 
   const wallet = await context.viem.getContractAt('PasskeyWallet', address)
   const [qx, qy] = await wallet.read.signer()
@@ -41,14 +43,17 @@ test('returns the same wallet when called twice', async () => {
     deployed: true,
   })
 
+  const before = await context.publicClient.getCode({ address })
+  assert.ok(before)
+
   // The second call must not fail, and must return the same wallet.
   const hash = await context.factory.write.cloneAndInitialize([initData])
   await context.publicClient.waitForTransactionReceipt({ hash })
   const predicted = await context.factory.read.predictAddress([initData])
   assert.equal(predicted, address)
 
-  const code = await context.publicClient.getCode({ address })
-  assert.notEqual(code, '0x')
+  const after = await context.publicClient.getCode({ address })
+  assert.equal(after, before)
 
   const wallet = await context.viem.getContractAt('PasskeyWallet', address)
   const [qx, qy] = await wallet.read.signer()
