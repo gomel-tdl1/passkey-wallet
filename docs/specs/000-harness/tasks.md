@@ -185,7 +185,7 @@ Expected: the header shows `@orchestrator`, and it names the three agents.
 **Files**
 - Create: `CLAUDE.md`, `docs/specs/_template/spec.md`, `docs/specs/_template/tasks.md`
 
-- [ ] **1. Write `CLAUDE.md`**, at most 80 lines, with these sections:
+- [x] **1. Write `CLAUDE.md`**, at most 80 lines, with these sections:
 
 | Section | Content |
 |---|---|
@@ -196,7 +196,7 @@ Expected: the header shows `@orchestrator`, and it names the three agents.
 | Safety | Sepolia only. Never read, print, or commit `.env` files, including through scripts. Never weaken a test to make it pass. No merge without approval. Push only `spec/` and `task/` branches |
 | Contracts | Use OpenZeppelin. Never change signature checking. Our own logic only as the spec says |
 
-- [ ] **2. Write the templates**
+- [x] **2. Write the templates**
 
 `spec.md`: Status, Goal, What we build, Not included, Done when, Known limits.
 `tasks.md`: Goal, Spec, Global constraints, Review focus, then one sample task with Files,

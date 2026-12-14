@@ -1,0 +1,60 @@
+# Passkey Wallet
+
+A public demo wallet on the Sepolia test network: visitors create a smart account with Face ID
+or Touch ID and send test ETH. It is a learning project for ERC-4337, passkeys, Temporal, and
+post-quantum signatures, so clear code matters more than clever code.
+
+- What we build and why: `docs/system-design.md`
+- Work in progress: `docs/specs/NNN-name/spec.md` and `tasks.md`
+- Templates for new specs: `docs/specs/_template/`
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm install` | Install dependencies |
+| `pnpm check` | Lint, types, test placement, and tests. Must pass before any pull request |
+| `pnpm format` | Fix formatting and simple lint problems |
+| `claude --agent orchestrator` | Start building an approved spec |
+
+## Process
+
+1. The user approves a spec. No code before that.
+2. The spec is split into small tasks.
+3. For each task: failing test (`test:` commit), code (`feat:` or `fix:` commit), refactor, pull
+   request, spec review, code review, fixes on the same pull request.
+4. The orchestrator explains the result and waits. It merges after the user approves.
+
+Branches: `master` ← `spec/NNN-name` ← `task/NNN-T-name`. Merge commits only, never squash.
+If the code needs to differ from the spec, the user approves a spec change first.
+
+## Folders
+
+`apps/` holds web, api, and worker. `packages/` holds contracts and shared code. `labs/` holds
+experiments. Each is created by the spec that first needs it.
+
+Tests never sit next to the code they test. Each package has a `tests/` folder that mirrors its
+source: `apps/api/src/scam/decide.ts` is tested by `apps/api/tests/scam/decide.test.ts`. Tests
+that cross packages go in the root `tests/`.
+
+## Safety
+
+- Sepolia only. Never add mainnet configuration.
+- Never read, print, or commit `.env` files, including through scripts. Document new variables
+  in `.env.example` with fake values.
+- Never weaken, skip, or delete a test to make it pass.
+- Never merge without the user's approval. Push only `spec/` and `task/` branches.
+- A transfer must never be sent twice. Read section 6 of the system design before changing
+  anything about operations, nonces, or retries.
+
+## Contracts
+
+- Use OpenZeppelin Contracts. Do not rewrite what it already provides.
+- Never change signature checking.
+- Add our own logic only where a spec says so, and test every rule, including attempts to get
+  around it.
+
+## Dependencies
+
+Pin exact versions, without `^` or `~`. Look up library APIs in current documentation instead of
+relying on memory.
