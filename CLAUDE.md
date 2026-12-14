@@ -51,7 +51,9 @@ without running them.
 
 - Sepolia only. Never add mainnet configuration.
 - Never read, print, or commit `.env` files, including through scripts. Document new variables
-  in `.env.example` with fake values.
+  in `env.example` (no leading dot) with fake values.
+- Never ask for, read, or create the deployment key. It lives in Hardhat's encrypted keystore, and
+  only the user deploys.
 - Never weaken, skip, or delete a test to make it pass.
 - Never merge without the user's approval. Push only `spec/` and `task/` branches.
 - A transfer must never be sent twice. Read section 6 of the system design before changing
