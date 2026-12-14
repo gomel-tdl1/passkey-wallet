@@ -65,7 +65,7 @@ Dev dependencies: `@biomejs/biome` 2.6.11, `@types/node` 24.10.1, `typescript` 7
 | `pnpm-workspace.yaml` | packages `apps/*`, `packages/*`, `labs/*` |
 | `tsconfig.json` | target `ES2024`; module and resolution `NodeNext`; `strict`, `noUncheckedIndexedAccess`, `noEmit`, `allowImportingTsExtensions`, `erasableSyntaxOnly`, `skipLibCheck`; types `node`; include `tools`, `tests`, `vitest.config.ts` |
 | `biome.json` | schema 2.6.11; git ignore file on; spaces; line width 100; single quotes; semicolons `asNeeded` |
-| `vitest.config.ts` | include `tests/**/*.test.ts` and `{apps,packages,labs}/*/tests/**/*.test.ts`; exclude `**/node_modules/**` and `tests/e2e/**` |
+| `vitest.config.ts` | include `tests/**/*.test.ts` and `{apps,packages,labs}/*/tests/**/*.test.ts`; exclude `**/node_modules/**`, `tests/e2e/**` (Playwright), and `packages/contracts/**` (Hardhat) |
 | `.gitignore` | `node_modules/`, `dist/`, `.env`, `.env.local` |
 | `.nvmrc` | `24` |
 

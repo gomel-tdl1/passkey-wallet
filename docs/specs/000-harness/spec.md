@@ -1,6 +1,6 @@
 # 000 Harness: spec
 
-Status: waiting for approval
+Status: approved 2026-12-14
 Design: [system-design.md](../../system-design.md), sections 13 and 14
 
 ## Goal

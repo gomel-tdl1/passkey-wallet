@@ -372,13 +372,32 @@ passkeys require HTTPS and do not work with a bare IP address.
 | One open operation per wallet | Needed to prevent double spending, see section 6 |
 | Sonnet for the spec reviewer, Opus for the code reviewer | Strong review balances a cheaper editor, above all for contracts and double spending |
 | Pause after every task | Slower, but keeps the owner learning |
-| TypeScript, pnpm, Hardhat, viem, Vite, Hono, Caddy | One language outside the contracts; Hono and viem appear in OpenZeppelin's tutorial |
-| `@noble/post-quantum` | JavaScript library, no native build |
 | Pimlico as bundler | Its public endpoint reported EntryPoint v0.9 support on 2026-12-14. The URL is a setting |
 
 **Checked on 2026-12-14:** EntryPoint v0.9 is deployed on Sepolia, Sepolia verifies P-256
 signatures natively, OpenZeppelin Contracts 5.6.1 includes the modules above, and GoPlus
 answered without an API key. Its rate limits are not known.
+
+### Technology stack
+
+Approved by the user on 2026-12-14. Exact versions are pinned in each `package.json`.
+
+| Area | Choice |
+|---|---|
+| Language | TypeScript on Node 24, pnpm workspace |
+| Web | React, Vite, TanStack Query, Tailwind CSS, Motion |
+| API | NestJS 12, chosen by the user because it is familiar. Requests are checked with Zod through Nest's built-in `StandardSchemaValidationPipe`; rate limits with `@nestjs/throttler` |
+| Database | Postgres, Drizzle |
+| Contracts | Solidity, Hardhat 3, OpenZeppelin Contracts 5.6.1 |
+| Blockchain access | viem; Pimlico bundler |
+| Delivery | Temporal TypeScript SDK |
+| Post-quantum | `@noble/post-quantum` |
+| Tests | Vitest; Playwright for the whole flow; Hardhat's own runner for contracts |
+| Code quality | Biome |
+| Hosting | Docker Compose, Caddy |
+
+The worker is plain TypeScript without NestJS: it only runs Temporal. Vitest needs the SWC
+plugin for `apps/api`, because Nest relies on decorator metadata.
 
 ## 13. Repository and agents
 
