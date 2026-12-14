@@ -23,10 +23,17 @@ post-quantum signatures, so clear code matters more than clever code.
 2. The spec is split into small tasks.
 3. For each task: failing test (`test:` commit), code (`feat:` or `fix:` commit), refactor, pull
    request, spec review, code review, fixes on the same pull request.
-4. The orchestrator explains the result and waits. It merges after the user approves.
+4. The orchestrator updates the learning pages, explains the result, and waits. It merges after the
+   user approves.
 
 Branches: `master` ← `spec/NNN-name` ← `task/NNN-T-name`. Merge commits only, never squash.
 If the code needs to differ from the spec, the user approves a spec change first.
+
+## Learning pages
+
+The user is learning these technologies. `docs/learn/` has one page for each: why we chose it, how we
+use it, and what happens when it fails. A task that adds or changes a technology is not finished until
+its page is up to date. Write for a beginner, and check facts against official sources.
 
 ## Folders
 

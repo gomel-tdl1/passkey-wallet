@@ -24,6 +24,15 @@ ox 0.16.4, `@openzeppelin/contracts` 5.6.1, Solidity 0.8.34
 - No agent creates, asks for, or reads a private key or keystore password. Keys in tests are
   random.
 
+## Learning pages
+
+| Page in `docs/learn/` | Started before | Completed in |
+|---|---|---|
+| `erc-4337.md` | Already started | Tasks 2 and 3: our files and links to tests |
+| `passkeys.md` | Task 2 | Task 2 for signatures; the browser part in spec 002 |
+| `openzeppelin.md` | Task 2 | Tasks 3 and 4: what we inherit and what we add |
+| `hardhat.md` | Task 2 | Task 5: deployment and the keystore |
+
 ## Review focus
 
 Each has a test in the task shown.

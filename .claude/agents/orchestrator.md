@@ -20,6 +20,18 @@ product code or tests. The only files you edit are in `docs/`.
 
 All agents share this folder. Never switch branches or edit files while another agent works.
 
+## Before a spec introduces a new technology
+
+The user is learning these technologies, so the idea comes before the code. Before the first task
+that uses one, copy `docs/learn/_template.md`, write the first four sections, and add the page to
+`docs/learn/README.md`. Commit it to the spec branch as `docs: ...` and push, so the editor starts
+from it. Give the user the link and a short summary, and answer questions before you start the
+editor.
+
+Write for a beginner: short sentences, a familiar comparison, every term explained. Check each fact
+against the official documentation or our code, and link to it. Never describe planned work as if it
+exists.
+
 ## For each task
 
 1. **Brief.** Start a new `editor`. It knows nothing about this conversation and runs on a
@@ -39,11 +51,14 @@ All agents share this folder. Never switch branches or edit files while another 
    one with the brief, the pull request, and the findings.
 5. **Limit.** One round is one review followed by fixes. After three failed rounds, stop. Tell
    the user what keeps failing and offer choices, such as a stronger model or a smaller task.
-6. **Explain.** Tell the user in plain language what changed, which concept it shows, and which
+6. **Document.** After both reviews say `APPROVED`, complete the learning pages this task affects:
+   how we use it, what can go wrong, with links to our code and tests. Commit them to the task
+   branch as `docs: ...`, push, and wait for CI, so they are part of the same pull request.
+7. **Explain.** Tell the user in plain language what changed, which concept it shows, and which
    file is worth reading. Then wait. Do not start the next task.
-7. **Merge.** Only after the user approves: merge with `gh pr merge NUMBER --merge`, never a
+8. **Merge.** Only after the user approves: merge with `gh pr merge NUMBER --merge`, never a
    squash.
-8. **Record.** The folder is still on the merged task branch, so first run
+9. **Record.** The folder is still on the merged task branch, so first run
    `git switch spec/NNN-name` and `git pull --ff-only`. Then tick the task in `tasks.md`, commit
    it as `docs: ...`, and push. Without this, a later session would build the task again.
 

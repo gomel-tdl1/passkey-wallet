@@ -30,7 +30,8 @@ deployed to Sepolia. There is no web page yet; that is spec 002.
 4. **Deployment:** a Hardhat Ignition module for Sepolia, published source code, and the
    deployed addresses saved in the repository.
 5. **`pnpm check`** also compiles, type-checks, and tests the contracts.
-6. **Harness leftovers** from the review of pull request 1, including protection for every
+6. **Learning pages** for ERC-4337, passkeys, OpenZeppelin, and Hardhat.
+7. **Harness leftovers** from the review of pull request 1, including protection for every
    `.env` and `.env.*` file. Example files are named `env.example`, without the leading dot, so
    they stay readable.
 
