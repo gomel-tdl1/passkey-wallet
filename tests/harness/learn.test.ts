@@ -15,7 +15,9 @@ const sections = [
   'Learn more',
 ]
 
-const pages = readdirSync(learnFolder).filter((file) => file !== 'README.md')
+const pages = readdirSync(learnFolder).filter(
+  (file) => file.endsWith('.md') && file !== 'README.md',
+)
 
 test('there is a template and at least one page', () => {
   expect(pages).toContain('_template.md')

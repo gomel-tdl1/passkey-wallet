@@ -315,9 +315,10 @@ type ProviderResult =
 - The API passes on only the bundler methods it needs, for our EntryPoint and wallets. The
   bundler key stays on the server.
 - Postgres, Temporal, and the Temporal UI are not reachable from the internet.
-- The contract deployer is a fresh testnet key, used from the owner's computer and never
-  placed on the server.
-- Secrets live in git-ignored `.env` files. Agents must not read or print them.
+- The contract deployer is a fresh testnet key. It lives in Hardhat's encrypted keystore on the
+  owner's computer, outside the repository, and is never placed on the server. Only the user
+  deploys.
+- Other secrets live in git-ignored `.env` files. Agents must not read or print them.
 - The chain is fixed to Sepolia.
 
 ## 10. Hosting
