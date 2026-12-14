@@ -139,7 +139,7 @@ Commit: `feat: fail the check when a test is misplaced`
 
 **Consumes:** `pnpm check` from Task 1
 
-- [ ] **1. Write the failing tests**
+- [x] **1. Write the failing tests**
 
 Read the fields between the first two `---` lines as `key: value` pairs; no YAML library.
 
@@ -156,7 +156,7 @@ Read the fields between the first two `---` lines as `key: value` pairs; no YAML
 Run `pnpm test`. Expected: FAIL, because the files do not exist.
 Commit: `test: cover agent models, tools, and env rules`
 
-- [ ] **2. Create the settings and agents**
+- [x] **2. Create the settings and agents**
 
 Orchestrator tools: `Agent(editor, spec-reviewer, code-reviewer), SendMessage, Read, Grep,
 Glob, Edit, Write, Bash, AskUserQuestion`. `SendMessage` lets it continue the same editor.
@@ -173,7 +173,7 @@ Each file has a one-sentence `description` and these instructions:
 Run `pnpm check`. Expected: pass.
 Commit: `feat: add project agents and env protection`
 
-- [ ] **3. Try it**
+- [x] **3. Try it**
 
 The user runs `claude --agent orchestrator` and asks: "Which agents can you start?"
 Expected: the header shows `@orchestrator`, and it names the three agents.
