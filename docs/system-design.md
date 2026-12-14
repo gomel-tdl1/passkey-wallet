@@ -361,6 +361,7 @@ passkeys require HTTPS and do not work with a bare IP address.
 | Temporal instead of an event-driven design | To learn it |
 | Opus for the orchestrator, Haiku for the editor | Lower token cost |
 | Test-driven development | Tests first, code later |
+| One pull request per task; the same editor fixes review findings | The editor keeps its context, and the history stays reviewable |
 | Tests live in `tests/` folders | Keeps source folders free of test files |
 
 **Made by Claude, please check**
@@ -433,12 +434,49 @@ a technical block.
 
 1. **Spec:** written with the user. No code before the user approves it.
 2. **Tasks:** small steps, each with a check that proves it is done.
-3. **Build:** editor (test first, see below), then spec-reviewer, then code-reviewer.
-   Problems go back to the editor. After three failed rounds, the orchestrator stops and asks
-   the user, for example whether to use a stronger model for that task.
+3. **Build and review:** one pull request per task, see below.
 4. **Explain:** after every task the orchestrator says what changed and which concept it
-   shows, then waits for the user.
-5. **Finish:** `pnpm check` passes and the user approves the merge.
+   shows, then waits for the user. With the user's approval it merges the pull request.
+5. **Finish:** `pnpm check` passes on the spec branch, and the user approves its pull request
+   into `master`.
+
+### How one task is executed
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant O as Orchestrator
+  participant E as Editor
+  participant R as Reviewers
+  O->>E: Start with a detailed brief
+  E->>E: Red, green, refactor
+  E->>O: Pull request into the spec branch
+  O->>R: Review this pull request
+  R->>O: Findings, also posted on the pull request
+  loop until approved, at most 3 rounds
+    O->>E: Same editor: fix these findings
+    E->>O: New commits on the same pull request
+    O->>R: Same reviewers: check again
+  end
+  O->>U: Explain the change
+  U->>O: Approve
+  O->>O: Merge
+```
+
+- The orchestrator starts a new editor for each task. For fixes it continues the **same**
+  editor, which still remembers the task.
+- Reviewers report to the orchestrator and never start the editor themselves. The
+  orchestrator removes duplicates and settles contradictions before sending findings on.
+- spec-reviewer goes first; code-reviewer starts once the task matches the spec.
+- If the session ended and the editor cannot be continued, a new one gets the brief, the pull
+  request, and the findings.
+- After three failed rounds, the orchestrator stops and asks the user, for example whether to
+  use a stronger model for that task.
+- Branches: `master` ← `spec/NNN-name` ← `task/NNN-T-name`. Pull requests are merged, not
+  squashed, so the red and green commits stay visible.
+- All agents use the user's GitHub account, and GitHub does not let an author approve their
+  own pull request. Reviewers therefore post a comment ending in `APPROVED` or
+  `CHANGES NEEDED`.
 
 ### Test-driven development
 
@@ -456,8 +494,7 @@ No product code is written before a test that needs it.
 - Configuration, documentation, and visual styling have no test-first step. Their tasks name
   another check instead.
 
-Each spec has its own branch, and each task its own commits, as above. If the code needs to
-differ from the spec, the spec is changed and approved first.
+If the code needs to differ from the spec, the spec is changed and approved first.
 
 ## 15. Roadmap
 

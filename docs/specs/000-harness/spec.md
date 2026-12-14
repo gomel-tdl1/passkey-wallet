@@ -20,12 +20,15 @@ test first, with one command that checks everything.
 5. **`.env` protection:** Claude Code settings that deny reading `.env` and `.env.local`.
 6. **`CLAUDE.md`:** the rules every agent follows.
 7. **Templates** for `spec.md` and `tasks.md`.
-8. **CI:** GitHub Actions runs `pnpm check` on every push and pull request.
+8. **CI:** GitHub Actions runs `pnpm check` on every pull request and on every push to `master`.
 
 ## Not included
 
-Product code, contracts, Docker, deployment, and creating a GitHub repository. There is no
-remote yet, so CI first runs when the user adds one.
+Product code, contracts, Docker, and deployment.
+
+## Needed from the user
+
+A GitHub repository. Pull requests and CI do not work without one.
 
 ## Done when
 
@@ -44,4 +47,5 @@ remote yet, so CI first runs when the user adds one.
 ## Who builds it
 
 The agents do not exist yet, so the current Claude Code session builds this spec. From spec
-001 on, the orchestrator and its agents do the work.
+001 on, the orchestrator and its agents do the work. This spec is one pull request into
+`master`, reviewed by the new reviewer agents.

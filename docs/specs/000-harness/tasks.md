@@ -147,6 +147,7 @@ Read the fields between the first two `---` lines as `key: value` pairs; no YAML
 |---|---|
 | `each agent uses the agreed model` | orchestrator `opus`, editor `haiku`, spec-reviewer `sonnet`, code-reviewer `opus` |
 | `each agent name matches its file name` | `name` equals the file name without `.md` |
+| `orchestrator can continue an agent` | its `tools` include `SendMessage` |
 | `orchestrator can start exactly the other three agents` | names in `Agent(...)` equal the other agent file names |
 | `reviewers have no editing or agent tools` | `tools` equals `Read, Grep, Glob, Bash` for both |
 | `editor cannot start agents` | `disallowedTools` equals `Agent` |
@@ -157,17 +158,17 @@ Commit: `test: cover agent models, tools, and env rules`
 
 - [ ] **2. Create the settings and agents**
 
-Orchestrator tools: `Agent(editor, spec-reviewer, code-reviewer), Read, Grep, Glob, Edit,
-Write, Bash, AskUserQuestion`.
+Orchestrator tools: `Agent(editor, spec-reviewer, code-reviewer), SendMessage, Read, Grep,
+Glob, Edit, Write, Bash, AskUserQuestion`. `SendMessage` lets it continue the same editor.
 
 Each file has a one-sentence `description` and these instructions:
 
 | Agent | Instructions |
 |---|---|
-| `orchestrator` | Read `CLAUDE.md`, the spec, and `tasks.md` first. Refuse to build from a spec that is not approved. Take one task at a time. The brief contains: goal, exact files, interfaces, every test case with expected values, commands, and what not to touch. Send the result to spec-reviewer, then code-reviewer. Return problems to the editor with file and line. After three failed rounds, stop and ask the user. Edit only `docs/`. After each task: tick it in `tasks.md`, explain what changed and the concept it shows, and wait for the user. Never merge or push without the user's approval |
-| `editor` | Do only the briefed task. Red: write the tests, run them, confirm they fail because the feature is missing, commit `test:`. Green: least code to pass, tests unchanged, commit `feat:` or `fix:`. Refactor with tests green. Run `pnpm check`. If the brief is unclear or a test looks wrong, stop and report. Look up library APIs in current documentation instead of guessing. Report: files changed, failing output, passing output, commits, doubts |
-| `spec-reviewer` | Compare the commits with the spec and task, not with the editor's report. List anything missing, different, or extra, with file and line. Do not comment on style. Do not change files. End with `APPROVED` or `CHANGES NEEDED` |
-| `code-reviewer` | Check out the `test:` commit in a temporary git worktree, confirm the tests fail for the right reason, then remove the worktree. Run `pnpm check` on the branch. Look for bugs, security problems, and tests that would pass with broken code. For contracts and delivery, look especially for ways around the daily limit and for double spending. Give file, line, and a concrete failure for each problem. Do not change files. End with `APPROVED` or `CHANGES NEEDED` |
+| `orchestrator` | Read `CLAUDE.md`, the spec, and `tasks.md` first. Refuse to build from a spec that is not approved. Take one task at a time. The brief contains: goal, exact files, interfaces, every test case with expected values, commands, and what not to touch. Start a new editor per task. Send its pull request to spec-reviewer, then code-reviewer. Send findings with file and line to the same editor with `SendMessage`, and re-reviews to the same reviewers. After three failed rounds, stop and ask the user. Edit only `docs/`. After each task: tick it in `tasks.md`, explain what changed and the concept it shows, and wait for the user. Merge a task pull request (merge commit, no squash) only after the user approves it |
+| `editor` | Do only the briefed task. Red: write the tests, run them, confirm they fail because the feature is missing, commit `test:`. Green: least code to pass, tests unchanged, commit `feat:` or `fix:`. Refactor with tests green. Run `pnpm check`. Push the `task/NNN-T-name` branch and open a pull request into the spec branch. Put fixes on the same pull request as new commits. Never merge. If the brief is unclear or a test looks wrong, stop and report. Look up library APIs in current documentation instead of guessing. Report: files changed, failing output, passing output, commits, pull request link, doubts |
+| `spec-reviewer` | Compare the commits with the spec and task, not with the editor's report. List anything missing, different, or extra, with file and line. Do not comment on style. Do not change files. Post the result as a pull request comment. End with `APPROVED` or `CHANGES NEEDED` |
+| `code-reviewer` | Check out the `test:` commit in a temporary git worktree, confirm the tests fail for the right reason, then remove the worktree. Run `pnpm check` on the branch. Look for bugs, security problems, and tests that would pass with broken code. For contracts and delivery, look especially for ways around the daily limit and for double spending. Give file, line, and a concrete failure for each problem. Do not change files. Post the result as a pull request comment. End with `APPROVED` or `CHANGES NEEDED` |
 
 Run `pnpm check`. Expected: pass.
 Commit: `feat: add project agents and env protection`
@@ -190,9 +191,9 @@ Expected: the header shows `@orchestrator`, and it names the three agents.
 |---|---|
 | Project | One paragraph and links to the system design and `docs/specs/` |
 | Commands | `pnpm install`, `pnpm check`, `pnpm format`, `claude --agent orchestrator` |
-| Process | Approved spec, tasks, red, green, refactor, review, explain, wait |
+| Process | Approved spec, tasks, red, green, refactor, pull request, review, fix, explain, wait, merge |
 | Folders | The tests rule with one example |
-| Safety | Sepolia only. Never read, print, or commit `.env` files, including through scripts. Never weaken a test to make it pass. No merge or push without approval |
+| Safety | Sepolia only. Never read, print, or commit `.env` files, including through scripts. Never weaken a test to make it pass. No merge without approval. Push only `spec/` and `task/` branches |
 | Contracts | Use OpenZeppelin. Never change signature checking. Our own logic only as the spec says |
 
 - [ ] **2. Write the templates**
@@ -213,7 +214,7 @@ Commit: `docs: add project rules and spec templates`
 
 - [ ] **1. Write the workflow**
 
-Runs on `push` and `pull_request`, with `contents: read` permission only. One Ubuntu job:
+Runs on `pull_request` and on `push` to `master`, with `contents: read` permission only. One Ubuntu job:
 `actions/checkout@v7`, `pnpm/action-setup@v6` (version comes from `package.json`),
 `actions/setup-node@v7` with `.nvmrc` and the pnpm cache, then
 `pnpm install --frozen-lockfile` and `pnpm check`.
@@ -221,5 +222,11 @@ Runs on `push` and `pull_request`, with `contents: read` permission only. One Ub
 - [ ] **2. Check it without GitHub**
 
 Clone the branch into a temporary folder and run the last two commands there.
-Expected: both pass. The workflow itself is confirmed on the first push.
-Commit: `ci: run pnpm check on every push`
+Expected: both pass. The workflow itself is confirmed on the pull request below.
+Commit: `ci: run pnpm check on pull requests`
+
+- [ ] **3. Open the pull request**
+
+Push `spec/000-harness` and open a pull request into `master`. Run spec-reviewer and
+code-reviewer on it. Expected: CI passes and both reviewers end with `APPROVED`. The user
+merges it.
