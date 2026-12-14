@@ -6,10 +6,10 @@ import {AccountWebAuthn} from "./AccountWebAuthn.sol";
 /// @title PasskeyWallet
 /// @notice Our wallet: a passkey account from OpenZeppelin, plus our own rules.
 contract PasskeyWallet is AccountWebAuthn {
-    /// @dev The shared implementation must never get an owner. Every clone runs this code, so
-    /// if anyone could initialize the implementation itself, they could take control of its
-    /// logic. Disabling initializers here locks the implementation. Clones get their own storage
-    /// and are still initialized once, through AccountFactory.
+    /// @dev Locks the shared implementation, so nobody can set its signer. Its placeholder key,
+    /// set by the constructor of AccountWebAuthn (from OpenZeppelin's example), is public, so
+    /// never send ETH to the implementation address. Clones have their own storage and their own
+    /// key, and each one is initialized once, through AccountFactory.
     constructor() {
         _disableInitializers();
     }
