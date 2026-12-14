@@ -1,6 +1,6 @@
 # 001 Contracts: spec
 
-Status: waiting for approval
+Status: approved 2026-12-14
 Design: [system-design.md](../../system-design.md), sections 4, 6, and 9
 
 ## Goal
