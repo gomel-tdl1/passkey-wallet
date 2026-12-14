@@ -65,10 +65,23 @@ describe('command', () => {
     expect(result.stderr).toContain('apps/api/src/мой тест.test.ts')
   })
 
+  test('reports a misplaced test that git already tracks', () => {
+    write('apps/api/src/a.test.ts')
+    git('add', '.')
+
+    const result = run()
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('apps/api/src/a.test.ts')
+  })
+
   test('ignores a deleted test', () => {
     write('apps/api/src/a.test.ts')
     git('add', '.')
-    git('-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'add')
+    git('config', 'user.name', 'test')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'commit.gpgsign', 'false')
+    git('commit', '--quiet', '-m', 'add')
     rmSync(join(repo, 'apps/api/src/a.test.ts'))
 
     const result = run()

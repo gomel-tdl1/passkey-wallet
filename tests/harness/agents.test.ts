@@ -11,12 +11,16 @@ function agentNames(): string[] {
     .sort()
 }
 
-function readFields(agent: string): Record<string, string> {
+function readAgent(agent: string): { header: string; instructions: string } {
   const text = readFileSync(resolve(agentsFolder, `${agent}.md`), 'utf8')
-  const header = text.split(/^---$/m)[1] ?? ''
+  const [, header = '', instructions = ''] = /^---\n(.*?)\n---\n(.*)$/s.exec(text) ?? []
+  return { header, instructions: instructions.trim() }
+}
+
+function readFields(agent: string): Record<string, string> {
   return Object.fromEntries(
-    header
-      .trim()
+    readAgent(agent)
+      .header.trim()
       .split('\n')
       .map((line) => {
         const colon = line.indexOf(':')
@@ -41,6 +45,20 @@ test('each agent name matches its file name', () => {
 
   expect(names).toHaveLength(4)
   expect(names.map((name) => readFields(name).name)).toEqual(names)
+})
+
+test.each(['orchestrator', 'editor', 'spec-reviewer', 'code-reviewer'])(
+  '%s has the description and instructions Claude Code needs',
+  (agent) => {
+    expect(readFields(agent).description).toBeTruthy()
+    expect(readAgent(agent).instructions).not.toBe('')
+  },
+)
+
+test('orchestrator has exactly the agreed tools', () => {
+  expect(readFields('orchestrator').tools).toBe(
+    'Agent(editor, spec-reviewer, code-reviewer), SendMessage, Read, Grep, Glob, Edit, Write, Bash, AskUserQuestion',
+  )
 })
 
 test('orchestrator can start exactly the other three agents', () => {
