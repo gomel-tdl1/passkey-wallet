@@ -27,6 +27,9 @@ importers:
         specifier: 5.6.1
         version: 5.6.1
     devDependencies:
+      '@nomicfoundation/hardhat-ignition':
+        specifier: 3.1.11
+        version: 3.1.11(@nomicfoundation/hardhat-verify@3.1.6(hardhat@3.25.0))(hardhat@3.25.0)
       '@nomicfoundation/hardhat-toolbox-viem':
         specifier: 5.0.7
         version: 5.0.7(b28c29b9bd8e13104fc2a0522da1451b)
