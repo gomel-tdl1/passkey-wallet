@@ -186,7 +186,7 @@ it. The wallet contracts do not change.
   by tests and never deployed. The brief gives their exact place.
 - Test: `packages/contracts/tests/tokens.test.ts`
 
-- [ ] **1. Tests**
+- [x] **1. Tests**
 
 Sending is done with an operation signed by the passkey, through `handleOps`.
 
