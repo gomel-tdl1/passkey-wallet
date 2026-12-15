@@ -1,6 +1,6 @@
 # 001 Contracts: spec
 
-Status: approved 2026-12-14
+Status: approved 2026-12-14; tokens and NFTs added with the user's approval on 2026-12-15
 Design: [system-design.md](../../system-design.md), sections 4, 6, and 9
 
 ## Goal
@@ -27,11 +27,14 @@ deployed to Sepolia. There is no web page yet; that is spec 002.
    | Who can change it | Only the wallet itself, through an operation signed with the passkey |
    | Calls that send no ETH | Always allowed, even when the limit is used up |
 
-4. **Deployment:** a Hardhat Ignition module for Sepolia, published source code, and the
+4. **Tokens and NFTs:** tests prove the wallet can receive and send ERC-20 tokens, ERC-721 NFTs,
+   and ERC-1155 NFTs, each with an operation signed by the passkey. The contracts do not change for
+   this. The daily limit counts ETH only.
+5. **Deployment:** a Hardhat Ignition module for Sepolia, published source code, and the
    deployed addresses saved in the repository.
-5. **`pnpm check`** also compiles, type-checks, and tests the contracts.
-6. **Learning pages** for ERC-4337 and passkeys.
-7. **Harness leftovers** from the review of pull request 1, including protection for every
+6. **`pnpm check`** also compiles, type-checks, and tests the contracts.
+7. **Learning pages** for ERC-4337 and passkeys.
+8. **Harness leftovers** from the review of pull request 1, including protection for every
    `.env` and `.env.*` file. Example files are named `env.example`, without the leading dot, so
    they stay readable.
 
@@ -82,3 +85,4 @@ Web page, bundler, limits for tokens, backup passkey, paymaster.
   for later operations. Withdrawing that deposit does not count as spending either. Spec 002
   shows it as part of the balance.
 - Two days' limits can be spent close together around midnight UTC.
+- Tokens and NFTs have no daily limit. If the passkey is misused, they can all be sent at once.

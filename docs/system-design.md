@@ -21,7 +21,7 @@ flow without help, and its owner can explain how every part works.
 5. Host the demo publicly on one server.
 6. Compare ECDSA with ML-DSA in a separate script with notes.
 
-**Not in this version:** mainnet, tokens and NFTs, paymaster, "Speed up" button, backup
+**Not in this version:** mainnet, daily limits for tokens and NFTs, showing tokens on the page, paymaster, "Speed up" button, backup
 passkey or recovery, session keys, Nitro Enclaves, Step Functions, MPC.
 
 **What would make it a failure:** a retry sends money twice, the page calls an address
@@ -112,7 +112,7 @@ operation. Signature checking is never changed by us. Contracts are not upgradea
 
 - Someone with the passkey could still drain ETH through very high network fees, which the
   limit does not cover.
-- It covers ETH only. Tokens held by the wallet are not limited.
+- It covers ETH only. The wallet can receive and send tokens and NFTs, but they are not limited.
 - Around midnight UTC, two days' limits can be spent close together.
 
 ## 5. Passkeys and wallet lookup

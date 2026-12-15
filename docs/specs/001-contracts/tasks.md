@@ -244,9 +244,42 @@ including an increase that has taken effect but is not stored yet. Only then com
 
 ---
 
-### Task 5: Deploy to Sepolia
+### Task 5: Tokens and NFTs
 
-**Branch:** `task/001-5-deploy`
+**Branch:** `task/001-5-tokens`
+
+The wallet already holds and moves tokens: `execute` can call any contract, and
+`AccountWebAuthn` includes OpenZeppelin's `ERC721Holder` and `ERC1155Holder`. This task proves
+it, and proves that tokens do not count toward the ETH limit. The wallet contracts do not change.
+
+**Files**
+- Create: simple test tokens built from OpenZeppelin's `ERC20`, `ERC721`, and `ERC1155`, used only
+  by tests and never deployed. The brief gives their exact place.
+- Test: `packages/contracts/tests/tokens.test.ts`
+
+- [ ] **1. Tests**
+
+Sending is done with an operation signed by the passkey, through `handleOps`.
+
+| Test name | Expected |
+|---|---|
+| `receives ERC-20 tokens` | the wallet's balance increases |
+| `sends ERC-20 tokens` | the recipient gets them |
+| `receives an ERC-721 NFT through safeTransferFrom` | the wallet owns it |
+| `sends an ERC-721 NFT` | the recipient owns it |
+| `receives ERC-1155 tokens, one type and a batch` | the balances increase |
+| `sends ERC-1155 tokens` | the recipient gets them |
+| `rejects tokens sent with another passkey` | `AA24 signature error`; nothing moves |
+| `sends tokens when the ETH limit is used up` | sent; `spentToday` is unchanged |
+
+Because the contracts already support this, these tests pass at once. To show that each can fail,
+the editor breaks it on purpose once and reports the failure.
+
+---
+
+### Task 6: Deploy to Sepolia
+
+**Branch:** `task/001-6-deploy`
 
 **Files**
 - Create: `packages/contracts/ignition/modules/PasskeyWallet.ts`, `packages/contracts/README.md`
