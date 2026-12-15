@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseEther } from 'viem'
+import { decodeErrorResult, parseEther } from 'viem'
 import { entryPoint09Abi, type UserOperation } from 'viem/account-abstraction'
 import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import { createPasskey, type Passkey } from './helpers/passkey.ts'
@@ -33,6 +33,11 @@ async function fundedWallet(): Promise<{ context: Context; passkey: Passkey; wal
     funded: parseEther('1'),
     deployed: true,
   })
+  // Move the clock to noon of a UTC day ahead. Otherwise a run that starts just before midnight
+  // UTC would cross into the next day in the middle of a test.
+  await context.networkHelpers.time.increaseTo(
+    (BigInt(await context.networkHelpers.time.latest()) / DAY + 2n) * DAY + DAY / 2n,
+  )
   return { context, passkey, wallet }
 }
 
@@ -89,6 +94,26 @@ test('adds up transfers during the day', async () => {
 
   assert.equal(await balanceOf(context, second), 0n)
   assert.equal(await spentToday(context, wallet), parseEther('0.006'))
+})
+
+test('adds up several successful transfers', async () => {
+  const { context, wallet } = await fundedWallet()
+  const first = freshAddress()
+  const second = freshAddress()
+  const third = freshAddress()
+
+  await asEntryPoint(context, wallet).execute([{ to: first, value: parseEther('0.004') }])
+  await asEntryPoint(context, wallet).execute([{ to: second, value: parseEther('0.004') }])
+  assert.equal(await spentToday(context, wallet), parseEther('0.008'))
+
+  await context.viem.assertions.revertWithCustomErrorWithArgs(
+    asEntryPoint(context, wallet).execute([{ to: third, value: parseEther('0.004') }]),
+    context.implementation,
+    'DailyLimitExceeded',
+    [parseEther('0.004'), parseEther('0.002')],
+  )
+
+  assert.equal(await balanceOf(context, third), 0n)
 })
 
 test('adds up transfers in one batch', async () => {
@@ -217,4 +242,24 @@ test('an over-limit operation uses its nonce but sends nothing', async () => {
     args: [wallet.address, 0n],
   })
   assert.equal(nonce, 1n)
+
+  // submit() sends one transaction, so the newest block is the one that held this operation.
+  // The EntryPoint records why the operation failed in UserOperationRevertReason.
+  const blockNumber = await context.publicClient.getBlockNumber()
+  const reasons = await context.publicClient.getContractEvents({
+    address: ENTRY_POINT_ADDRESS,
+    abi: entryPoint09Abi,
+    eventName: 'UserOperationRevertReason',
+    fromBlock: blockNumber,
+    toBlock: blockNumber,
+  })
+  assert.equal(reasons.length, 1)
+  const revertReason = reasons[0]?.args.revertReason
+  assert.ok(revertReason)
+  const reason = decodeErrorResult({
+    abi: context.implementation.abi,
+    data: revertReason,
+  })
+  assert.equal(reason.errorName, 'DailyLimitExceeded')
+  assert.deepEqual(reason.args, [parseEther('0.02'), LIMIT])
 })
