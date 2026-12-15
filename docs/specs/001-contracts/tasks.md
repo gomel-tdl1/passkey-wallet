@@ -154,6 +154,8 @@ Commit: `chore: add contracts package`
 | `rejects the same operation sent twice` | submit, then submit again | second: `AA25 invalid account nonce`; recipient paid once |
 | `sends once when a transfer is tried again with a higher fee` | two signed attempts, same nonce and call data, second with double fees; submit second, then first | first is refused with `AA25 invalid account nonce`; recipient paid once |
 | `cancellation stops the original transfer` | same nonce, empty call data, double fees; submit it, then the original | cancellation succeeds; original refused with `AA25 invalid account nonce`; recipient has 0 |
+| `rejects the higher fee attempt when the original already went through` | same two attempts; submit the original first | second: `AA25 invalid account nonce`; recipient paid once |
+| `rejects a cancellation that comes too late` | submit the original, then the cancellation | cancellation: `AA25 invalid account nonce`; recipient paid once |
 | `does not let others execute` | a stranger calls `execute` directly | `AccountUnauthorized` |
 
 Expected: FAIL, because the contracts do not exist.
@@ -163,7 +165,7 @@ Expected: FAIL, because the contracts do not exist.
 Copy the two OpenZeppelin files from the tutorial linked in the system design. `PasskeyWallet`
 is `AccountWebAuthn` with a constructor that calls `_disableInitializers()`; nothing else yet.
 
-Run `pnpm check`. Expected: root tests and 14 contract tests pass.
+Run `pnpm check`. Expected: root tests and 16 contract tests pass.
 
 ---
 

@@ -81,22 +81,27 @@ address, because the browser and the device already enforce that.
 
 | Part | Where | State |
 |---|---|---|
-| Checking signatures in the contract | OpenZeppelin's `SignerWebAuthn`, used by our wallet | Not built yet, spec 001, Task 2 |
-| A simulated passkey for tests | `packages/contracts/tests/helpers` | Not built yet, spec 001, Task 2 |
+| Checking signatures in the contract | OpenZeppelin's `SignerWebAuthn`, used by [AccountWebAuthn.sol](../../packages/contracts/contracts/AccountWebAuthn.sol) | Built and tested |
+| A simulated passkey for tests | [passkey.ts](../../packages/contracts/tests/helpers/passkey.ts) | Built |
 | Creating and using real passkeys | Web page | Not built yet, spec 002 |
 
 Sepolia has a built-in function for checking P-256 signatures (EIP-7951). OpenZeppelin uses it when it
 is there, and slower Solidity code when it is not.
 
+The simulated passkey is worth reading. It shows everything a real device does when it signs, in about
+60 lines. The key is random and disappears when the test ends.
+
 ## What can go wrong
 
-These are the planned answers. The proof column is completed as the tests are written.
+Rows with a test name are built and tested. The others name the spec that will build them.
 
 | Failure | What the user sees | What the system does | Proof |
 |---|---|---|---|
-| Someone signs with another passkey | "Not sent" | The contract refuses, error `AA24` | Spec 001, Task 2 |
-| The transfer is changed after signing | "Not sent" | The challenge no longer matches, error `AA24` | Spec 001, Task 2 |
-| A security key without a PIN is used | "Not sent" | The Face ID or PIN flag is missing, so the contract refuses | Spec 001, Task 2 |
+| Someone signs with another passkey | "Not sent" | The contract refuses, error `AA24` | `rejects another passkey` in [signatures.test.ts](../../packages/contracts/tests/signatures.test.ts) |
+| The transfer is changed after signing | "Not sent" | The challenge no longer matches, error `AA24` | `rejects an operation changed after signing` in [signatures.test.ts](../../packages/contracts/tests/signatures.test.ts) |
+| A security key without a PIN is used | "Not sent" | The Face ID or PIN flag is missing, so the contract refuses | `rejects a signature without user verification` in [signatures.test.ts](../../packages/contracts/tests/signatures.test.ts) |
+| Someone tries to replace the passkey of an existing wallet | Nothing | A wallet can be set up only once, error `InvalidInitialization` | `does not let anyone initialize a wallet again` in [AccountFactory.test.ts](../../packages/contracts/tests/AccountFactory.test.ts) |
+| The device creates a signature with a "high" `s` value | Nothing, once spec 002 is done | Each P-256 signature has two valid forms. OpenZeppelin accepts only the one with the low `s`, so the web page must convert it before sending | Spec 002 |
 | Face ID fails or is cancelled | Nothing is sent; try again | No signature exists, so nothing can happen | Spec 002 |
 | The device has no Face ID | Asks for a PIN, or offers a phone or security key | The device handles it | Spec 002 |
 | The passkey is lost and was not synced | The wallet cannot be opened | **No recovery in this version.** We warn before creating a wallet | Known limit |
