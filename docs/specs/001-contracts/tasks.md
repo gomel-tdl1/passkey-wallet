@@ -188,6 +188,7 @@ the EntryPoint.
 | `allows exactly the limit` | send 0.01 ETH | sent; `spentToday` 0.01 |
 | `rejects one wei more` | send 0.01 ETH + 1 wei | `DailyLimitExceeded(0.01 ETH + 1, 0.01 ETH)` |
 | `adds up transfers during the day` | 0.006, then 0.005 | second: `DailyLimitExceeded(0.005, 0.004)`; `spentToday` 0.006 |
+| `adds up several successful transfers` | 0.004, then 0.004, then 0.004 | `spentToday` 0.008 after two; third: `DailyLimitExceeded(0.004, 0.002)` |
 | `adds up transfers in one batch` | one batch: 0.006 and 0.005 | `DailyLimitExceeded(0.011, 0.01)`; nobody is paid |
 | `counts a nested execute` | batch: 0.006 to A, and a call to the wallet's own `execute` with 0.006 to B | `DailyLimitExceeded(0.006, 0.004)`; nobody is paid |
 | `starts again at midnight UTC` | 0.01 at 23:59:00, then 0.01 at 00:00:00 | both sent; `spentToday` 0.01 |
