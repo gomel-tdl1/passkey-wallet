@@ -111,7 +111,7 @@ signOperation(passkey, operation, options?): UserOperation
 submit(context, operation): Promise<{ success: boolean }>   // calls handleOps, reads UserOperationEvent
 ```
 
-- [ ] **1. Configuration**
+- [x] **1. Configuration**
 
 - `hardhat.config.ts`: the toolbox plugin; compiler settings from the constraints; test path
   `./tests`; network `local` (`edr-simulated`, `l1`, chain ID 11155111); network `sepolia`
@@ -130,7 +130,7 @@ submit(context, operation): Promise<{ success: boolean }>   // calls handleOps, 
 
 Commit: `chore: add contracts package`
 
-- [ ] **2. Red**
+- [x] **2. Red**
 
 `AccountFactory.test.ts`:
 
@@ -160,7 +160,7 @@ Commit: `chore: add contracts package`
 
 Expected: FAIL, because the contracts do not exist.
 
-- [ ] **3. Green**
+- [x] **3. Green**
 
 Copy the two OpenZeppelin files from the tutorial linked in the system design. `PasskeyWallet`
 is `AccountWebAuthn` with a constructor that calls `_disableInitializers()`; nothing else yet.
