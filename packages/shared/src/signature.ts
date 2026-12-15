@@ -20,11 +20,19 @@ export type WebAuthnResult = {
   signature: { r: bigint; s: bigint }
 }
 
+// r and s must be non-zero scalars below the curve order. Anything else is not a valid signature.
+function isScalar(value: bigint): boolean {
+  return value > 0n && value < P256_N
+}
+
 export function encodeWebAuthnSignature(result: WebAuthnResult): Hex {
   const { metadata, signature } = result
   const { challengeIndex, typeIndex } = metadata
   if (challengeIndex === undefined || typeIndex === undefined) {
     throw new Error('The WebAuthn result has no challenge or type index')
+  }
+  if (!isScalar(signature.r) || !isScalar(signature.s)) {
+    throw new Error('The signature r or s is out of range')
   }
 
   return encodeAbiParameters(
