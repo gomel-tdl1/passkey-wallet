@@ -6,7 +6,7 @@
 **Goal:** Create, fund, open, and use a passkey wallet from the browser on `localhost`, and send
 Sepolia ETH that is visible on Etherscan.
 
-**Architecture:** `packages/shared` builds and signs-encodes every operation. `apps/api`
+**Architecture:** `packages/shared` builds every operation and encodes its signature. `apps/api`
 (NestJS) remembers wallets in Postgres and is the only way to the bundler. `apps/web` (React)
 talks to the passkey and to the API. The contracts from spec 001 do not change.
 
