@@ -7,6 +7,7 @@ import {
   type Hex,
   pad,
   parseAbi,
+  parseEther,
 } from 'viem'
 import {
   entryPoint09Abi,
@@ -75,9 +76,9 @@ export async function createWallet(
 
 export type Call = { to: Address; value: bigint; data?: Hex }
 
-// Encodes a batch for the wallet's execute(mode, executionData) function.
-export function encodeExecute(calls: Call[]): Hex {
-  const executionData = encodeAbiParameters(
+// Encodes calls as the executionData of a batch, the second argument of execute.
+export function encodeBatch(calls: Call[]): Hex {
+  return encodeAbiParameters(
     [
       {
         type: 'tuple[]',
@@ -90,12 +91,31 @@ export function encodeExecute(calls: Call[]): Hex {
     ],
     [calls.map((call) => ({ to: call.to, value: call.value, data: call.data ?? '0x' }))],
   )
+}
 
+// Encodes a batch for the wallet's execute(mode, executionData) function.
+export function encodeExecute(calls: Call[]): Hex {
   return encodeFunctionData({
     abi: executeAbi,
     functionName: 'execute',
-    args: [BATCH_MODE, executionData],
+    args: [BATCH_MODE, encodeBatch(calls)],
   })
+}
+
+// Calls the wallet's execute directly, as if the EntryPoint sent it. No signature is needed.
+// A revert reaches the caller, so tests can check it.
+export function asEntryPoint(context: Context, wallet: Wallet) {
+  return {
+    async execute(calls: Call[]): Promise<void> {
+      await context.networkHelpers.impersonateAccount(ENTRY_POINT_ADDRESS)
+      await context.networkHelpers.setBalance(ENTRY_POINT_ADDRESS, parseEther('10'))
+      const contract = await context.viem.getContractAt('PasskeyWallet', wallet.address)
+      const hash = await contract.write.execute([BATCH_MODE, encodeBatch(calls)], {
+        account: ENTRY_POINT_ADDRESS,
+      })
+      await context.publicClient.waitForTransactionReceipt({ hash })
+    },
+  }
 }
 
 // Builds an unsigned operation. feeMultiplier scales both fee fields, which makes a second
