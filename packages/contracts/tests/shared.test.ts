@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  accountFactoryAbi,
   buildOperation,
   ENTRY_POINT_ADDRESS,
+  encodeInitData,
   encodeWebAuthnSignature,
   entryPointAbi,
+  FACTORY_ADDRESS,
   getOperationHash,
   P256_HALF_N,
   P256_N,
@@ -149,4 +152,55 @@ test('the EntryPoint rejects the same high s when it is not converted', async ()
 
   await expectFailedOp(context, submit(context, signed), 'AA24 signature error')
   assert.equal(await context.publicClient.getBalance({ address: recipient }), 0n)
+})
+
+test("a new wallet's first operation deploys it and sends ETH", async () => {
+  const context = await setup()
+  const { publicClient, bundler, networkHelpers } = context
+  // The factory at the Sepolia address runs the same code as the local factory. Its implementation
+  // address is an immutable inside that code, so it still points at the local implementation.
+  const factoryCode = await publicClient.getCode({ address: context.factory.address })
+  assert.ok(factoryCode)
+  await networkHelpers.setCode(FACTORY_ADDRESS, factoryCode)
+
+  const passkey = newPasskey()
+  const initData = encodeInitData(passkey.x, passkey.y)
+  const sender = await publicClient.readContract({
+    address: FACTORY_ADDRESS,
+    abi: accountFactoryAbi,
+    functionName: 'predictAddress',
+    args: [initData],
+  })
+  // viem returns undefined, not '0x', for an address with no code.
+  assert.equal(await publicClient.getCode({ address: sender }), undefined)
+
+  const fundHash = await bundler.sendTransaction({ to: sender, value: parseEther('1') })
+  await publicClient.waitForTransactionReceipt({ hash: fundHash })
+
+  const recipient = freshAddress()
+  const operation = buildOperation({
+    sender,
+    nonce: 0n,
+    to: recipient,
+    value: parseEther('0.01'),
+    ...GAS_AND_FEES,
+    deploy: { initData },
+  })
+
+  const entryPointHash = await publicClient.readContract({
+    address: ENTRY_POINT_ADDRESS,
+    abi: entryPointAbi,
+    functionName: 'getUserOpHash',
+    args: [toPackedUserOperation(operation)],
+  })
+  assert.equal(getOperationHash(operation), entryPointHash)
+
+  const result = signChallenge(passkey.privateKey, getOperationHash(operation))
+  const signed: UserOperation<'0.9'> = { ...operation, signature: encodeWebAuthnSignature(result) }
+
+  const outcome = await submit(context, signed)
+
+  assert.equal(outcome.success, true)
+  assert.ok(await publicClient.getCode({ address: sender }))
+  assert.equal(await publicClient.getBalance({ address: recipient }), parseEther('0.01'))
 })

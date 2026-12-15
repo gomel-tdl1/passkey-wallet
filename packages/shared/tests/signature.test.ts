@@ -73,6 +73,53 @@ describe('encodeWebAuthnSignature', () => {
     ).toBe(true)
   })
 
+  it('rejects s = 0', () => {
+    const { metadata, r } = signWithRandomKey()
+    expect(() => encodeWebAuthnSignature({ metadata, signature: { r, s: 0n } })).toThrow(
+      'The signature r or s is out of range',
+    )
+  })
+
+  it('rejects s = P256_N', () => {
+    const { metadata, r } = signWithRandomKey()
+    expect(() => encodeWebAuthnSignature({ metadata, signature: { r, s: P256_N } })).toThrow(
+      'The signature r or s is out of range',
+    )
+  })
+
+  it('rejects s above P256_N', () => {
+    const { metadata, r } = signWithRandomKey()
+    expect(() => encodeWebAuthnSignature({ metadata, signature: { r, s: P256_N + 1n } })).toThrow(
+      'The signature r or s is out of range',
+    )
+  })
+
+  it('rejects r = 0', () => {
+    const { metadata, s } = signWithRandomKey()
+    expect(() => encodeWebAuthnSignature({ metadata, signature: { r: 0n, s } })).toThrow(
+      'The signature r or s is out of range',
+    )
+  })
+
+  it('rejects r = P256_N', () => {
+    const { metadata, s } = signWithRandomKey()
+    expect(() => encodeWebAuthnSignature({ metadata, signature: { r: P256_N, s } })).toThrow(
+      'The signature r or s is out of range',
+    )
+  })
+
+  it('throws when the type index is missing', () => {
+    const { metadata, r, s } = signWithRandomKey()
+    const result: WebAuthnResult = {
+      metadata: { ...metadata, typeIndex: undefined },
+      signature: { r, s },
+    }
+
+    expect(() => encodeWebAuthnSignature(result)).toThrow(
+      'The WebAuthn result has no challenge or type index',
+    )
+  })
+
   it('throws when the challenge index is missing', () => {
     const { metadata, r, s } = signWithRandomKey()
     const result: WebAuthnResult = {

@@ -27,6 +27,10 @@ function expectMatchesCompiled(ours: Abi, artifactName: string) {
     const match = compiled.find((candidate) => toFunctionSignature(candidate) === signature)
     expect(match, `${signature} exists in ${artifactName}`).toBeDefined()
     expect(fn.stateMutability, `${signature} stateMutability`).toBe(match?.stateMutability)
+    expect(
+      fn.outputs.map((output) => output.type),
+      `${signature} output types`,
+    ).toEqual(match?.outputs.map((output) => output.type))
   }
 }
 
