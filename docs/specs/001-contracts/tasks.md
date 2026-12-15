@@ -214,13 +214,13 @@ the editor breaks it on purpose once and reports the failure.
 - Create by deploying: `packages/contracts/ignition/deployments/chain-11155111/`
 - Test: `packages/contracts/tests/deployment.test.ts`
 
-- [ ] **1. Red:** `the module deploys a working factory`: deploy the module on `local`, create a
+- [x] **1. Red:** `the module deploys a working factory`: deploy the module on `local`, create a
   wallet through the factory, and check that its `signer()` returns the passkey's x and y.
 
-- [ ] **2. Green:** the module deploys `PasskeyWallet`, then `AccountFactory` with its address, and
+- [x] **2. Green:** the module deploys `PasskeyWallet`, then `AccountFactory` with its address, and
   returns `{ implementation, factory }`.
 
-- [ ] **3. README:** the steps below, for the user. Agents do not run them.
+- [x] **3. README:** the steps below, for the user. Agents do not run them.
 
 1. Create a new account used only for this, and send it a little Sepolia ETH from a faucet.
 2. In `packages/contracts`, run `pnpm hardhat keystore set SEPOLIA_RPC_URL`, then
@@ -229,7 +229,7 @@ the editor breaks it on purpose once and reports the failure.
 4. For each address, run `pnpm hardhat verify sourcify --network sepolia ADDRESS`. For the
    factory, add the implementation address at the end.
 
-- [ ] **4. After the user deploys:** check that both addresses have code on Sepolia, and that
+- [x] **4. After the user deploys:** check that both addresses have code on Sepolia, and that
   `predictAddress` on the factory works. Commit the deployment folder and list the
   addresses with explorer links in the README. Confirm that no private key or RPC URL is in the
   commit.

@@ -1,6 +1,6 @@
 # 001 Contracts: spec
 
-Status: approved 2026-12-14. Changed with the user's approval on 2026-12-15: tokens and NFTs added,
+Status: done 2026-12-15. Approved 2026-12-14. Changed with the user's approval on 2026-12-15: tokens and NFTs added,
 the daily limit removed
 Design: [system-design.md](../../system-design.md), sections 4, 6, and 9
 
