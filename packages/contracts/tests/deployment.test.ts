@@ -31,4 +31,12 @@ test('the module deploys a working factory', async () => {
   const [qx, qy] = await wallet.read.signer()
   assert.equal(qx, passkey.x)
   assert.equal(qy, passkey.y)
+
+  // The deployed implementation must be locked, so nobody can initialize it.
+  const other = createPasskey()
+  await viem.assertions.revertWithCustomError(
+    implementation.write.initializeWebAuthn([other.x, other.y]),
+    implementation,
+    'InvalidInitialization',
+  )
 })
