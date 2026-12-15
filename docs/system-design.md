@@ -15,13 +15,13 @@ flow without help, and its owner can explain how every part works.
 **Goals**
 
 1. Send native currency (Sepolia ETH) confirmed with a passkey.
-2. Enforce a daily spending limit in a contract that extends OpenZeppelin's account.
+2. Hold and send tokens and NFTs too, in a contract that extends OpenZeppelin's account.
 3. Warn the user before they send to a reported scam address.
 4. Deliver each transfer reliably with Temporal, and show every step, including retries.
 5. Host the demo publicly on one server.
 6. Compare ECDSA with ML-DSA in a separate script with notes.
 
-**Not in this version:** mainnet, daily limits for tokens and NFTs, showing tokens on the page, paymaster, "Speed up" button, backup
+**Not in this version:** mainnet, spending limits, showing tokens on the page, paymaster, "Speed up" button, backup
 passkey or recovery, session keys, Nitro Enclaves, Step Functions, MPC.
 
 **What would make it a failure:** a retry sends money twice, the page calls an address
@@ -33,7 +33,7 @@ passkey or recovery, session keys, Nitro Enclaves, Step Functions, MPC.
 |---|---|---|
 | 1. Create | A warning that a lost passkey means a lost wallet, then "Create wallet", then Face ID, then their address | Prompt cancelled: nothing is created. Server cannot save the wallet: the page retries and hides the address until it is saved |
 | 2. Fund | Address with a copy button, links to public faucets, and a note that faucets have their own rules. The balance updates by itself | "Send" stays disabled while the balance is empty |
-| 3. Fill in | Recipient, amount, today's limit, network fee "paid by you" | Over the limit or not enough ETH: explained before Face ID |
+| 3. Fill in | Recipient, amount, network fee "paid by you" | Not enough ETH: explained before Face ID |
 | 4. Check | Nothing if the address is not reported; otherwise a warning with the reason and source | The visitor can tick "I understand the risk" and continue |
 | 5. Confirm | Face ID prompt | Cancelled: nothing is sent |
 | 6. Follow | Animated live timeline with each step and retry. The page can be closed | See section 6 |
@@ -83,37 +83,20 @@ OpenZeppelin library:   Account, SignerWebAuthn, ERC7821, ERC7739
         ↑ combined by
 AccountWebAuthn         copied from OpenZeppelin's tutorial
         ↑ inherited by
-PasskeyWallet           our code: the daily limit
+PasskeyWallet           our code: locks the shared implementation
 ```
 
 `AccountFactory`, also from the [tutorial](https://docs.openzeppelin.com/contracts/5.x/learn/webauthn-smart-accounts),
 creates wallets at addresses that are known in advance. A wallet is deployed by its first
 operation. Signature checking is never changed by us. Contracts are not upgradeable.
 
-### Daily limit
-
-- The default is 0.01 ETH per day. The day resets at 00:00 UTC.
-- The limit counts ETH sent by the wallet. Network fees do not count.
-- Lowering the limit is instant and cancels any pending increase.
-- Raising it takes effect after 24 hours. It can be cancelled during that time. A new
-  request restarts the 24 hours.
-- Only the wallet's owner can change it, through a signed operation.
-- All transfers in one operation are added together before the check.
-
 **Notes for the builder**
 
-- Enforce the limit by overriding `execute`, not in `validateUserOp`: ERC-4337 restricts
-  reading the block time during validation.
-- Wallets are clones, so default values set in field declarations do not reach them. Use a
-  constant default until the owner sets a limit.
 - Lock the shared implementation contract against initialization.
 
-**Known limits of this protection**
-
-- Someone with the passkey could still drain ETH through very high network fees, which the
-  limit does not cover.
-- It covers ETH only. The wallet can receive and send tokens and NFTs, but they are not limited.
-- Around midnight UTC, two days' limits can be spent close together.
+**No spending limit.** A daily ETH limit was planned. The user removed it on 2026-12-15: once the
+wallet sends tokens and NFTs, a limit on ETH alone would protect only part of the funds. Anyone
+who can use the passkey can send everything at once.
 
 ## 5. Passkeys and wallet lookup
 
@@ -157,7 +140,7 @@ sequenceDiagram
   A->>A: Check operation, signature, nonce
   A->>T: Start workflow
   T->>B: Submit
-  B->>C: Through EntryPoint: check signature, check limit, send ETH
+  B->>C: Through EntryPoint: check signature, send ETH
   T->>B: Wait for receipt
   W->>A: Read status
   A-->>W: Timeline
@@ -195,7 +178,7 @@ There are two kinds of retry:
    one goes through or is cancelled. Otherwise the old attempt could go through late, and a new transfer with the
    next nonce would send the money a second time.
 
-A wallet therefore has one open operation at a time. Limit changes are delivered the same way.
+A wallet therefore has one open operation at a time.
 
 ### Cancelling
 
@@ -216,8 +199,7 @@ The page says "Cancelling…" until the result is known, and never promises succ
 ### API checks before starting a workflow
 
 1. The sender is a wallet we know.
-2. The operation is one plain ETH transfer, one limit change, or a cancellation of the open
-   operation.
+2. The operation is one plain ETH transfer, or a cancellation of the open operation.
 3. The nonce is current, and the wallet has no other open operation.
 4. The passkey signature is valid. Without this check, anyone could post a fake operation and
    block someone else's transfer.
@@ -309,7 +291,8 @@ type ProviderResult =
 ## 9. Security and abuse
 
 - The page, API, worker, and bundler cannot change a signed operation, only delay it. A
-  hacked page could ask the user to sign something else; the daily limit reduces the damage.
+  hacked page could ask the user to sign something else, and nothing limits the damage. The
+  page shows what is being signed, and this is a test network.
 - Rate limits per IP address cover every API endpoint, with stricter ones for creating
   wallets and sending.
 - The API passes on only the bundler methods it needs, for our EntryPoint and wallets. The
@@ -348,7 +331,7 @@ passkeys require HTTPS and do not work with a bare IP address.
 | Extend OpenZeppelin's account | Writing ERC-4337 ourselves repeats trusted work |
 | Public demo | Localhost only would not let others try it |
 | Visitors use a public faucet | Giving ETH automatically needs a funded key on the server |
-| Daily limit in the contract | Trusted addresses, backup passkey |
+| No spending limit, removed by the user on 2026-12-15 | A limit on ETH alone would protect only part of the funds once tokens and NFTs are supported |
 | Scam check off-chain | An on-chain list adds upkeep, and only the user can sign anyway |
 | Warn about scams, do not block | The funds belong to the user |
 | Several scam providers behind one interface | More can be added later |
@@ -370,7 +353,6 @@ passkeys require HTTPS and do not work with a bare IP address.
 
 | Decision | Reason |
 |---|---|
-| Limit values: 0.01 ETH, UTC day, 24-hour delay for increases | Proposed earlier, not yet confirmed. The delay stops a thief from raising the limit at once |
 | One open operation per wallet | Needed to prevent double spending, see section 6 |
 | Sonnet for the spec reviewer, Opus for the code reviewer | Strong review balances a cheaper editor, above all for contracts and double spending |
 | Pause after every task | Slower, but keeps the owner learning |
@@ -525,7 +507,7 @@ If the code needs to differ from the spec, the spec is changed and approved firs
 | Spec | Result | Done when |
 |---|---|---|
 | 000 Harness | Workspace, agents, templates, CI | Checks pass on the empty workspace |
-| 001 Contracts | Wallet and factory on Sepolia | Tests cover valid and invalid signatures, and every daily limit rule. `pnpm check` runs them |
+| 001 Contracts | Wallet and factory on Sepolia | Tests cover valid and invalid signatures, double sending, tokens, and NFTs. `pnpm check` runs them |
 | 002 Passkey wallet | Create, open, fund, and send directly | A Face ID transfer is visible on Etherscan |
 | 003 Scam check | Providers, decision, warning | Flagged, unavailable, and unreported cases all work |
 | 004 Temporal delivery | Workflow, timeline, failure switch | The worker is stopped midway, and the transfer completes exactly once. A "Try again" with a changed recipient or amount is refused. An expired transfer can be cancelled |

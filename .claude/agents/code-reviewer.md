@@ -24,8 +24,8 @@ each one, and remove it with `git worktree remove --force` when you finish.
    the `test:` commit. New tests added for review findings are expected.
 4. **Bugs and security.** Look at wrong inputs, failures halfway through, repeated requests, and
    secrets in code or logs.
-5. **Contracts and delivery.** Look especially for ways around the daily limit, and for any path
-   that could send money twice.
+5. **Contracts and delivery.** Look especially for any way to move funds without the owner's signature,
+   and for any path that could send money twice.
 
 ## Result
 

@@ -3,7 +3,7 @@
 > Run with `claude --agent orchestrator`. The orchestrator stops after every task, explains it,
 > and waits for the user.
 
-**Goal:** A tested passkey wallet with a daily limit, deployed to Sepolia.
+**Goal:** A tested passkey wallet for ETH, tokens, and NFTs, deployed to Sepolia.
 
 **Architecture:** `packages/contracts` is a Hardhat project. `PasskeyWallet` inherits
 OpenZeppelin's account and overrides `execute` to count ETH. Signature tests go through the real
@@ -28,7 +28,7 @@ ox 0.16.4, `@openzeppelin/contracts` 5.6.1, Solidity 0.8.34
 
 | Page in `docs/learn/` | Started before | Completed in |
 |---|---|---|
-| `erc-4337.md` | Already started | Tasks 2 and 3: our files and links to tests |
+| `erc-4337.md` | Already started | Task 2: our files and links to tests |
 | `passkeys.md` | Task 2 | Task 2 for signatures; the browser part in spec 002 |
 
 ## Review focus
@@ -36,11 +36,7 @@ ox 0.16.4, `@openzeppelin/contracts` 5.6.1, Solidity 0.8.34
 Each has a test in the task shown.
 
 - The same signed operation is submitted twice (Task 2).
-- Transfers hidden in a nested `execute` call, or split in a batch (Task 3).
-- A wallet whose limit is used up still changes its limit and makes calls without ETH (Task 3).
-- A new increase is requested after an earlier one took effect; the earlier one must not be lost
-  (Task 4).
-- Raising the limit and spending it in the same operation (Task 4).
+- A token or NFT transfer signed by another passkey (Task 5).
 
 ---
 
@@ -169,78 +165,11 @@ Run `pnpm check`. Expected: root tests and 16 contract tests pass.
 
 ---
 
-### Task 3: Enforce the daily limit
+### Tasks 3 and 4: removed
 
-**Branch:** `task/001-3-daily-limit`
-
-**Files**
-- Change: `packages/contracts/contracts/PasskeyWallet.sol`, `tests/helpers/setup.ts`
-- Test: `packages/contracts/tests/daily-limit.test.ts`
-
-**Produces:** `DEFAULT_DAILY_LIMIT`, `dailyLimit()`, `spentToday()`, `DailyLimitExceeded`, and the
-test helper `asEntryPoint(context, wallet): { execute(calls): Promise<void> }`, which impersonates
-the EntryPoint.
-
-- [ ] **1. Red**
-
-| Test name | Action | Expected |
-|---|---|---|
-| `allows exactly the limit` | send 0.01 ETH | sent; `spentToday` 0.01 |
-| `rejects one wei more` | send 0.01 ETH + 1 wei | `DailyLimitExceeded(0.01 ETH + 1, 0.01 ETH)` |
-| `adds up transfers during the day` | 0.006, then 0.005 | second: `DailyLimitExceeded(0.005, 0.004)`; `spentToday` 0.006 |
-| `adds up transfers in one batch` | one batch: 0.006 and 0.005 | `DailyLimitExceeded(0.011, 0.01)`; nobody is paid |
-| `counts a nested execute` | batch: 0.006 to A, and a call to the wallet's own `execute` with 0.006 to B | `DailyLimitExceeded(0.006, 0.004)`; nobody is paid |
-| `starts again at midnight UTC` | 0.01 at 23:59:00, then 0.01 at 00:00:00 | both sent; `spentToday` 0.01 |
-| `does not reset before midnight` | 0.01 at 00:00:00, 1 wei at 23:59:59 | second: `DailyLimitExceeded(1, 0)` |
-| `does not count a transfer that failed` | 0.005 to the factory, which refuses ETH | `FailedCall`; `spentToday` 0 |
-| `allows calls without ETH when the limit is used up` | 0.01, then a call with value 0 | both succeed |
-| `an over-limit operation uses its nonce but sends nothing` | signed operation with 0.02 ETH through `handleOps` | `success` false; recipient has 0; next nonce is 1 |
-
-- [ ] **2. Green**
-
-Override `execute`: decode the batch with `ERC7579Utils.decodeBatch`, add up the values, check and
-store the total **before** calling `super.execute`, so a nested or re-entering call sees the new
-total. Skip the check if the total is 0. The day is `block.timestamp / 1 days`.
-
-Wallets are clones: a value set in a field declaration never reaches them, so the default limit
-must come from the constant.
-
----
-
-### Task 4: Change the limit
-
-**Branch:** `task/001-4-change-limit`
-
-**Files**
-- Change: `packages/contracts/contracts/PasskeyWallet.sol`, `tests/helpers/setup.ts`
-- Test: `packages/contracts/tests/change-limit.test.ts`
-
-**Consumes:** `asEntryPoint` from Task 3. Add `setDailyLimit(newLimit)` to what it returns.
-**Produces:** `RAISE_DELAY`, `setDailyLimit`, `pendingDailyLimit`, and both events
-
-- [ ] **1. Red**
-
-T is the time of the request. Amounts are in ETH.
-
-| Test name | Action | Expected |
-|---|---|---|
-| `lowers the limit at once` | set 0.005 | `dailyLimit` 0.005; event `DailyLimitChanged(0.005)` |
-| `blocks spending when lowered below today's total` | send 0.008, set 0.005, send 1 wei | `DailyLimitExceeded(1, 0)` |
-| `zero blocks all ETH` | set 0, send 1 wei | `DailyLimitExceeded(1, 0)` |
-| `raises the limit after 24 hours` | set 0.05 | event `DailyLimitRaiseRequested(0.05, T + 86400)`; `pendingDailyLimit` (0.05, T + 86400); limit 0.01 at T + 86399 and 0.05 at T + 86400, when `pendingDailyLimit` is (0, 0) |
-| `a new request restarts the wait` | set 0.05; 12 hours later set 0.03 | limit 0.01 until 24 hours after the second request, then 0.03 |
-| `lowering cancels an increase` | set 0.05, set 0.005, wait 24 hours | limit 0.005; pending (0, 0) |
-| `setting the current limit cancels an increase` | set 0.05, set 0.01, wait 24 hours | limit 0.01; pending (0, 0) |
-| `keeps an earlier increase while a new one waits` | set 0.05, wait 24 hours, set 0.1 | limit 0.05 during the new wait, then 0.1 |
-| `compares with the raised limit` | set 0.05, wait 24 hours, set 0.02 | limit 0.02 at once |
-| `cannot raise and spend in one operation` | batch: `setDailyLimit(1)` on the wallet, and send 0.02 | `DailyLimitExceeded(0.02, 0.01)`; nothing pending |
-| `does not let others change the limit` | a stranger calls `setDailyLimit` | `AccountUnauthorized` |
-| `the owner changes the limit with a passkey` | signed operation with `setDailyLimit(0.005)` as call data, through `handleOps` | `success` true; limit 0.005 |
-
-- [ ] **2. Green**
-
-Use OpenZeppelin's `onlyEntryPointOrSelf` on `setDailyLimit`. Work out the limit in force first,
-including an increase that has taken effect but is not stored yet. Only then compare and store.
+The daily limit (Task 3) and changing it (Task 4) were removed by the user on 2026-12-15. Task 3 was
+built and reviewed as pull request 4, which was closed without merging. Its branch
+`task/001-3-daily-limit` is kept for reference. Nothing from it is in this spec.
 
 ---
 
@@ -250,7 +179,7 @@ including an increase that has taken effect but is not stored yet. Only then com
 
 The wallet already holds and moves tokens: `execute` can call any contract, and
 `AccountWebAuthn` includes OpenZeppelin's `ERC721Holder` and `ERC1155Holder`. This task proves
-it, and proves that tokens do not count toward the ETH limit. The wallet contracts do not change.
+it. The wallet contracts do not change.
 
 **Files**
 - Create: simple test tokens built from OpenZeppelin's `ERC20`, `ERC721`, and `ERC1155`, used only
@@ -270,7 +199,6 @@ Sending is done with an operation signed by the passkey, through `handleOps`.
 | `receives ERC-1155 tokens, one type and a batch` | the balances increase |
 | `sends ERC-1155 tokens` | the recipient gets them |
 | `rejects tokens sent with another passkey` | `AA24 signature error`; nothing moves |
-| `sends tokens when the ETH limit is used up` | sent; `spentToday` is unchanged |
 
 Because the contracts already support this, these tests pass at once. To show that each can fail,
 the editor breaks it on purpose once and reports the failure.
@@ -287,7 +215,7 @@ the editor breaks it on purpose once and reports the failure.
 - Test: `packages/contracts/tests/deployment.test.ts`
 
 - [ ] **1. Red:** `the module deploys a working factory`: deploy the module on `local`, create a
-  wallet through the factory, and check that its `signer()` and `dailyLimit()` (0.01 ETH) are right.
+  wallet through the factory, and check that its `signer()` returns the passkey's x and y.
 
 - [ ] **2. Green:** the module deploys `PasskeyWallet`, then `AccountFactory` with its address, and
   returns `{ implementation, factory }`.
@@ -302,6 +230,6 @@ the editor breaks it on purpose once and reports the failure.
    factory, add the implementation address at the end.
 
 - [ ] **4. After the user deploys:** check that both addresses have code on Sepolia, and that
-  `dailyLimit()` on the implementation returns 0.01 ETH. Commit the deployment folder and list the
+  `predictAddress` on the factory works. Commit the deployment folder and list the
   addresses with explorer links in the README. Confirm that no private key or RPC URL is in the
   commit.

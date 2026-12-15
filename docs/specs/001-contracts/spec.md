@@ -1,58 +1,30 @@
 # 001 Contracts: spec
 
-Status: approved 2026-12-14; tokens and NFTs added with the user's approval on 2026-12-15
+Status: approved 2026-12-14. Changed with the user's approval on 2026-12-15: tokens and NFTs added,
+the daily limit removed
 Design: [system-design.md](../../system-design.md), sections 4, 6, and 9
 
 ## Goal
 
-A passkey wallet with a daily spending limit, tested against the real EntryPoint v0.9 code and
+A passkey wallet that holds and sends ETH, tokens, and NFTs, tested against the real EntryPoint v0.9 code and
 deployed to Sepolia. There is no web page yet; that is spec 002.
 
 ## What we build
 
 1. **OpenZeppelin files:** `AccountWebAuthn.sol` and `AccountFactory.sol`, copied from
    OpenZeppelin's tutorial. Only comments and formatting may differ.
-2. **`PasskeyWallet.sol`:** our contract. It inherits `AccountWebAuthn` and adds the limit.
-   The shared implementation contract cannot be initialized.
-3. **Daily limit:**
-
-   | Rule | Value |
-   |---|---|
-   | Default limit | 0.01 ETH |
-   | Day | Starts at 00:00 UTC |
-   | What counts | All ETH in an `execute` call, added together. Network fees do not count |
-   | Lower the limit | Works at once, and cancels a pending increase |
-   | Set the current limit again | Cancels a pending increase |
-   | Raise the limit | Works after 24 hours. A new request replaces the old one and restarts the wait |
-   | Who can change it | Only the wallet itself, through an operation signed with the passkey |
-   | Calls that send no ETH | Always allowed, even when the limit is used up |
-
-4. **Tokens and NFTs:** tests prove the wallet can receive and send ERC-20 tokens, ERC-721 NFTs,
+2. **`PasskeyWallet.sol`:** our contract. It inherits `AccountWebAuthn`, and only locks the shared
+   implementation contract so that it cannot be initialized.
+3. **Tokens and NFTs:** tests prove the wallet can receive and send ERC-20 tokens, ERC-721 NFTs,
    and ERC-1155 NFTs, each with an operation signed by the passkey. The contracts do not change for
-   this. The daily limit counts ETH only.
-5. **Deployment:** a Hardhat Ignition module for Sepolia, published source code, and the
+   this.
+4. **Deployment:** a Hardhat Ignition module for Sepolia, published source code, and the
    deployed addresses saved in the repository.
-6. **`pnpm check`** also compiles, type-checks, and tests the contracts.
-7. **Learning pages** for ERC-4337 and passkeys.
-8. **Harness leftovers** from the review of pull request 1, including protection for every
+5. **`pnpm check`** also compiles, type-checks, and tests the contracts.
+6. **Learning pages** for ERC-4337 and passkeys.
+7. **Harness leftovers** from the review of pull request 1, including protection for every
    `.env` and `.env.*` file. Example files are named `env.example`, without the leading dot, so
    they stay readable.
-
-## Interface of the limit
-
-```solidity
-uint256 public constant DEFAULT_DAILY_LIMIT = 0.01 ether;
-uint256 public constant RAISE_DELAY = 1 days;
-
-error DailyLimitExceeded(uint256 requested, uint256 remaining);
-event DailyLimitChanged(uint256 newLimit);                           // works at once
-event DailyLimitRaiseRequested(uint256 newLimit, uint256 effectiveAt);
-
-function dailyLimit() public view returns (uint256);                 // the limit right now
-function spentToday() public view returns (uint256);
-function pendingDailyLimit() public view returns (uint256 newLimit, uint256 effectiveAt); // zeros if none
-function setDailyLimit(uint256 newLimit) external;
-```
 
 ## Security
 
@@ -63,7 +35,10 @@ function setDailyLimit(uint256 newLimit) external;
 
 ## Not included
 
-Web page, bundler, limits for tokens, backup passkey, paymaster.
+Web page, bundler, spending limits, backup passkey, paymaster.
+
+A daily ETH limit was planned. The user removed it on 2026-12-15: once the wallet sends tokens and
+NFTs, a limit on ETH alone would protect only part of the funds.
 
 ## Needed from the user
 
@@ -73,16 +48,13 @@ Web page, bundler, limits for tokens, backup passkey, paymaster.
 ## Done when
 
 - `pnpm check` runs all contract tests, locally and in CI.
-- Every rule in the table has a test, including attempts to get around it.
+- Tests prove that only the owner's passkey can move ETH, tokens, and NFTs.
 - A test shows that two attempts with the same nonce send ETH once, and that a cancellation
   stops the original.
 - The contracts are on Sepolia with published source code.
 
 ## Known limits
 
-- Very high network fees can still drain ETH, because fees do not count.
+- There is no spending limit. Anyone who can use the passkey can send everything at once.
 - After an operation, unused prepaid fees stay in the wallet's deposit at the EntryPoint and pay
-  for later operations. Withdrawing that deposit does not count as spending either. Spec 002
-  shows it as part of the balance.
-- Two days' limits can be spent close together around midnight UTC.
-- Tokens and NFTs have no daily limit. If the passkey is misused, they can all be sent at once.
+  for later operations. Spec 002 shows it as part of the balance.
