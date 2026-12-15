@@ -79,8 +79,20 @@ test('editor cannot start agents', () => {
   expect(readFields('editor').disallowedTools).toBe('Agent')
 })
 
-test('env files are blocked and the example is not', () => {
+test.each(['orchestrator', 'editor', 'spec-reviewer', 'code-reviewer'])(
+  '%s has a description that is safe in YAML',
+  (agent) => {
+    expect(readFields(agent).description).not.toMatch(/: | #/)
+  },
+)
+
+test('env files are blocked', () => {
   const settings = JSON.parse(readFileSync(resolve(claudeFolder, 'settings.json'), 'utf8'))
 
-  expect(settings.permissions.deny).toEqual(['Read(**/.env)', 'Read(**/.env.local)'])
+  expect(settings.permissions.deny).toEqual([
+    'Read(**/.env)',
+    'Read(**/.env.*)',
+    'Edit(**/.env)',
+    'Edit(**/.env.*)',
+  ])
 })

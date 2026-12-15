@@ -23,10 +23,18 @@ post-quantum signatures, so clear code matters more than clever code.
 2. The spec is split into small tasks.
 3. For each task: failing test (`test:` commit), code (`feat:` or `fix:` commit), refactor, pull
    request, spec review, code review, fixes on the same pull request.
-4. The orchestrator explains the result and waits. It merges after the user approves.
+4. The orchestrator updates the learning pages, explains the result, and waits. It merges after the
+   user approves.
 
 Branches: `master` ← `spec/NNN-name` ← `task/NNN-T-name`. Merge commits only, never squash.
 If the code needs to differ from the spec, the user approves a spec change first.
+
+## Learning pages
+
+`docs/learn/README.md` lists the topics the user is learning. Each has one page: why we chose it, how
+we use it, and what happens when it fails. A task that changes one of these topics is not finished
+until its page is up to date. Familiar tools, such as Hardhat or React, get no page. Write for a
+beginner, and check facts against official sources.
 
 ## Folders
 
@@ -44,7 +52,9 @@ without running them.
 
 - Sepolia only. Never add mainnet configuration.
 - Never read, print, or commit `.env` files, including through scripts. Document new variables
-  in `.env.example` with fake values.
+  in `env.example` (no leading dot) with fake values.
+- Never ask for, read, or create the deployment key. It lives in Hardhat's encrypted keystore, and
+  only the user deploys.
 - Never weaken, skip, or delete a test to make it pass.
 - Never merge without the user's approval. Push only `spec/` and `task/` branches.
 - A transfer must never be sent twice. Read section 6 of the system design before changing

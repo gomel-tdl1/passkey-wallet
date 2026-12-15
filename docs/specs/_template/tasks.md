@@ -8,6 +8,12 @@
 
 - Rules that apply to every task, with exact values from the spec.
 
+## Learning pages
+
+| Page in `docs/learn/` | Started before | Completed in |
+|---|---|---|
+| `name.md` | Task N | Task N |
+
 ## Review focus
 
 Inputs or failures the spec implies but does not spell out. Each has a test in the task shown.
