@@ -5,3 +5,5 @@ dist/
 .DS_Store
 artifacts/
 cache/
+# Ignition needs the artifacts of a real deployment to resume or verify it.
+!**/ignition/deployments/*/artifacts/
