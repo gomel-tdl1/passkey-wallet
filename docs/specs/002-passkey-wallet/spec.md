@@ -1,6 +1,6 @@
 # 002 Passkey wallet: spec
 
-Status: waiting for approval
+Status: approved 2026-12-15. Bundler: Pimlico, confirmed by the user
 Design: [system-design.md](../../system-design.md), sections 2, 3, 5, 6, 8, and 9
 
 ## Goal
