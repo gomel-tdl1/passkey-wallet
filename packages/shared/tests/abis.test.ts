@@ -10,7 +10,7 @@ const artifactsFolder = new URL(
 
 function compiledAbi(artifactName: string): Abi {
   const artifact = JSON.parse(
-    readFileSync(new URL(`${artifactName}.json`, artifactsFolder), 'utf8'),
+    readFileSync(new URL(`${encodeURIComponent(artifactName)}.json`, artifactsFolder), 'utf8'),
   )
   return artifact.abi as Abi
 }
