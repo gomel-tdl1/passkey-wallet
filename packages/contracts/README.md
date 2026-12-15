@@ -49,4 +49,13 @@ Only you deploy. The agents never run these steps, and they never see your keys.
 
 ## Deployed addresses
 
-Not deployed yet.
+Deployed to Sepolia on 2026-12-15. The source code of both contracts is published on Sourcify
+as an exact match.
+
+| Contract | Address |
+|---|---|
+| `PasskeyWallet`, the shared implementation | [`0x69511c00a52CE7c8A3fE2593f3882adBFAA07d99`](https://sepolia.etherscan.io/address/0x69511c00a52CE7c8A3fE2593f3882adBFAA07d99) ([source](https://repo.sourcify.dev/11155111/0x69511c00a52CE7c8A3fE2593f3882adBFAA07d99)) |
+| `AccountFactory` | [`0x9C23391242FAe760c602e6E179454d5A50e7275A`](https://sepolia.etherscan.io/address/0x9C23391242FAe760c602e6E179454d5A50e7275A) ([source](https://repo.sourcify.dev/11155111/0x9C23391242FAe760c602e6E179454d5A50e7275A)) |
+
+The full deployment record is in `ignition/deployments/chain-11155111`. Never send ETH to the
+implementation address: its placeholder key is public.
