@@ -1,11 +1,12 @@
 import { p256 } from '@noble/curves/p256'
 import { z } from 'zod'
 
-// base64url, as WebAuthn gives credential IDs. 1366 characters is the longest we accept.
+// base64url, as WebAuthn gives credential IDs. WebAuthn allows at most 1023 bytes. Base64url
+// stores 6 bits per character, so 1023 bytes = 1023 * 8 / 6 = 1364 characters (no padding).
 export const passkeyIdSchema = z
   .string()
   .min(1)
-  .max(1366)
+  .max(1364)
   .regex(/^[A-Za-z0-9_-]+$/)
 
 const coordinateSchema = z.string().regex(/^0x[0-9a-fA-F]{64}$/)
