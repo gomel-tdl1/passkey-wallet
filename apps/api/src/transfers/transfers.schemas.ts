@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
-const addressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/)
+// Any casing is accepted, and the address is kept in lower case. The hash does not depend on case,
+// and a mixed-case value with a wrong checksum would make viem fail.
+const addressSchema = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{40}$/)
+  .transform((address) => address.toLowerCase())
 const bytesSchema = z.string().regex(/^0x(?:[0-9a-fA-F]{2})*$/)
 
 // A JSON-RPC quantity: lower case, no leading zeros, and no more than 256 bits.
