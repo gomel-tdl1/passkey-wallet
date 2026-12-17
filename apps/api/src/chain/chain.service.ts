@@ -10,11 +10,14 @@ export abstract class ChainService {
 
 @Injectable()
 export class ViemChainService extends ChainService {
-  private readonly client: PublicClient
+  // Public so the tests can check the transport settings without a network call.
+  readonly client: PublicClient
 
   constructor(@Inject(CONFIG) config: Config) {
     super()
-    this.client = createPublicClient({ chain, transport: http(config.sepoliaRpcUrl) })
+    // A slow RPC must not hold a request for long: 5 seconds per try, one retry, then 503.
+    const transport = http(config.sepoliaRpcUrl, { timeout: 5_000, retryCount: 1 })
+    this.client = createPublicClient({ chain, transport })
   }
 
   predictAddress(initData: Hex): Promise<Address> {
