@@ -189,7 +189,7 @@ describe('verifyOperationSignature', () => {
     const result = signResult(key, operation)
     const wrongIndex = {
       ...operation,
-      signature: encodeRaw({ ...rawFields(result), typeIndex: 1n }),
+      signature: encodeRaw({ ...rawFields(result), typeIndex: 0n }),
     }
 
     expect(verifyOperationSignature(wrongIndex, { x: key.x, y: key.y })).toBe(false)
