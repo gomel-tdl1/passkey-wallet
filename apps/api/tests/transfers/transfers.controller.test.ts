@@ -65,19 +65,16 @@ function get(server: Server, hash: string) {
   return request(server).get(`/transfers/${hash}`)
 }
 
-// Makes the bundler answer receipt checks with `answer`. Every other call keeps its default answer.
-function answerReceipts(bundler: FakeBundler, answer: () => Promise<JsonRpcResponse>) {
+// Makes the bundler answer receipt checks. The answer gets the hash that was asked about.
+function answerReceipts(bundler: FakeBundler, answer: (hash: string) => JsonRpcResponse) {
   const defaults = bundler.answer
-  bundler.answer = (method, params) =>
-    method === 'eth_getUserOperationReceipt' ? answer() : defaults(method, params)
+  bundler.answer = async (method, params) =>
+    method === 'eth_getUserOperationReceipt' ? answer(String(params[0])) : defaults(method, params)
 }
 
-const receiptOf = (success: boolean): JsonRpcResponse => ({
-  result: {
-    userOpHash: `0x${'ee'.repeat(32)}`,
-    success,
-    receipt: { transactionHash: TRANSACTION_HASH },
-  },
+// A receipt for the given operation hash. By default it is for the hash that was asked about.
+const receiptOf = (success: boolean, userOpHash: string): JsonRpcResponse => ({
+  result: { userOpHash, success, receipt: { transactionHash: TRANSACTION_HASH } },
 })
 
 describe('POST /transfers: accepted transfers', () => {
@@ -260,6 +257,149 @@ describe('POST /transfers: only one plain ETH transfer', () => {
   })
 })
 
+describe('POST /transfers: bundler error codes', () => {
+  it.each([-32500, -32521, -32602])(
+    'marks the transfer failed with 422 when the bundler refuses it with code %i',
+    async (code) => {
+      const { server, bundler, passkey } = await start()
+      bundler.answer = async (method) =>
+        method === 'eth_sendUserOperation'
+          ? { error: { code, message: 'refused by validation' } }
+          : { result: null }
+
+      const response = await post(server, signedTransfer(passkey, { to: RECIPIENT }))
+
+      expect(response.status).toBe(422)
+      expect(response.body.status).toBe('failed')
+    },
+  )
+
+  it.each([-32603, -32000])(
+    'keeps the transfer pending with 202 when the bundler answers with code %i, and never resends',
+    async (code) => {
+      const { server, bundler, passkey } = await start()
+      bundler.answer = async (method) =>
+        method === 'eth_sendUserOperation'
+          ? { error: { code, message: 'not a refusal' } }
+          : { result: null }
+
+      const response = await post(server, signedTransfer(passkey, { to: RECIPIENT }))
+      expect(response.status).toBe(202)
+      expect(response.body.status).toBe('pending')
+
+      const next = await post(server, signedTransfer(passkey, { to: OTHER_RECIPIENT }))
+      expect(next.status).toBe(409)
+      expect(bundler.sentOperations()).toHaveLength(1)
+    },
+  )
+})
+
+describe('POST /transfers: an earlier refused transfer that went through', () => {
+  // A transfer refused with -32500 (failed), then the chain moves to nonce 1.
+  async function refusedFirst() {
+    const context = await start()
+    const { bundler, passkey, server } = context
+    const accept = bundler.answer
+    bundler.answer = async (method, params) =>
+      method === 'eth_sendUserOperation'
+        ? { error: { code: -32500, message: "AA21 didn't pay prefund" } }
+        : accept(method, params)
+    const refused = signedTransfer(passkey, { to: RECIPIENT, nonce: 0n })
+    const response = await post(server, refused)
+    expect(response.status).toBe(422)
+    bundler.answer = accept
+    context.chain.nonce = 1n
+    return { ...context, refused, refusedHash: getOperationHash(refused) }
+  }
+
+  it('refuses a new transfer with 409 and records the receipt that says it went through', async () => {
+    const { server, bundler, passkey, refusedHash } = await refusedFirst()
+    answerReceipts(bundler, (hash) => receiptOf(true, hash))
+
+    const next = await post(server, signedTransfer(passkey, { nonce: 1n, to: OTHER_RECIPIENT }))
+
+    expect(next.status).toBe(409)
+    expect(next.body.message).toBe(
+      'An earlier transfer from this wallet went through; check its status before sending again',
+    )
+    expect(bundler.sentOperations()).toHaveLength(1)
+
+    const status = await get(server, refusedHash)
+    expect(status.body).toEqual({
+      hash: refusedHash,
+      status: 'succeeded',
+      transactionHash: TRANSACTION_HASH,
+      etherscanUrl: `https://sepolia.etherscan.io/tx/${TRANSACTION_HASH}`,
+    })
+  })
+
+  it('records an earlier refused transfer that was executed and reverted, and refuses with 409', async () => {
+    const { server, bundler, passkey, refusedHash } = await refusedFirst()
+    answerReceipts(bundler, (hash) => receiptOf(false, hash))
+
+    const next = await post(server, signedTransfer(passkey, { nonce: 1n, to: OTHER_RECIPIENT }))
+    expect(next.status).toBe(409)
+
+    const status = await get(server, refusedHash)
+    expect(status.body).toEqual({
+      hash: refusedHash,
+      status: 'failed',
+      transactionHash: TRANSACTION_HASH,
+      etherscanUrl: `https://sepolia.etherscan.io/tx/${TRANSACTION_HASH}`,
+      failureReason: 'The transfer was executed but reverted',
+    })
+  })
+
+  it('accepts the new transfer when the earlier one has no receipt', async () => {
+    const { server, bundler, passkey } = await refusedFirst()
+    answerReceipts(bundler, () => ({ result: null }))
+
+    const next = await post(server, signedTransfer(passkey, { nonce: 1n, to: OTHER_RECIPIENT }))
+
+    expect(next.status).toBe(202)
+    expect(bundler.sentOperations()).toHaveLength(2)
+  })
+
+  it('stores nothing and answers 503 when the bundler cannot be asked for the receipt', async () => {
+    const { server, bundler, passkey, refusedHash } = await refusedFirst()
+    answerReceipts(bundler, () => {
+      throw new BundlerUnreachableError()
+    })
+    const next = signedTransfer(passkey, { nonce: 1n, to: OTHER_RECIPIENT })
+
+    const response = await post(server, next)
+
+    expect(response.status).toBe(503)
+    expect(bundler.sentOperations()).toHaveLength(1)
+    expect((await get(server, getOperationHash(next))).status).toBe(404)
+    expect((await get(server, refusedHash)).body.status).toBe('failed')
+  })
+})
+
+describe('GET /transfers/:hash: receipts are matched to their operation', () => {
+  it.each([true, false])(
+    'ignores a receipt for another operation (success %s): the transfer stays pending and the wallet stays busy',
+    async (success) => {
+      const chain = new FakeChain(WALLET)
+      const bundler = new FakeBundler()
+      const { server } = await startApp({ chain, bundler })
+      const passkey = newPasskey()
+      await request(server)
+        .post('/wallets')
+        .send({ passkeyId: 'passkey-1', publicKeyX: passkey.x, publicKeyY: passkey.y })
+      const sent = await post(server, signedTransfer(passkey, { to: RECIPIENT }))
+      expect(sent.status).toBe(202)
+      answerReceipts(bundler, () => receiptOf(success, '0x' + '55'.repeat(32)))
+
+      const status = await get(server, sent.body.hash)
+      expect(status.body).toEqual({ hash: sent.body.hash, status: 'pending' })
+
+      const next = await post(server, signedTransfer(passkey, { to: OTHER_RECIPIENT }))
+      expect(next.status).toBe(409)
+    },
+  )
+})
+
 describe('POST /transfers: nonce and open transfers', () => {
   it('refuses a second, different transfer while one is open with 409 and sends nothing more', async () => {
     const { server, bundler, passkey } = await start()
@@ -367,7 +507,7 @@ describe('GET /transfers/:hash', () => {
 
   it('reports succeeded with the transaction and an Etherscan link once the receipt says so', async () => {
     const { server, bundler, hash } = await sendOne()
-    answerReceipts(bundler, async () => receiptOf(true))
+    answerReceipts(bundler, (hash) => receiptOf(true, hash))
 
     const response = await get(server, hash)
 
@@ -382,7 +522,7 @@ describe('GET /transfers/:hash', () => {
 
   it('reports failed for a receipt that says the transfer reverted, and keeps the transaction', async () => {
     const { server, bundler, hash } = await sendOne()
-    answerReceipts(bundler, async () => receiptOf(false))
+    answerReceipts(bundler, (hash) => receiptOf(false, hash))
 
     const response = await get(server, hash)
 
@@ -397,7 +537,7 @@ describe('GET /transfers/:hash', () => {
 
   it('stays pending while the bundler has no receipt yet', async () => {
     const { server, bundler, hash } = await sendOne()
-    answerReceipts(bundler, async () => ({ result: null }))
+    answerReceipts(bundler, () => ({ result: null }))
 
     const response = await get(server, hash)
 
@@ -406,7 +546,7 @@ describe('GET /transfers/:hash', () => {
 
   it('returns the stored status when the bundler is down during the check', async () => {
     const { server, bundler, hash } = await sendOne()
-    answerReceipts(bundler, async () => {
+    answerReceipts(bundler, () => {
       throw new BundlerUnreachableError()
     })
 
@@ -418,7 +558,7 @@ describe('GET /transfers/:hash', () => {
 
   it('lets the wallet send again with the next nonce after a transfer succeeded', async () => {
     const { server, chain, bundler, passkey, hash } = await sendOne()
-    answerReceipts(bundler, async () => receiptOf(true))
+    answerReceipts(bundler, (hash) => receiptOf(true, hash))
     expect((await get(server, hash)).body.status).toBe('succeeded')
     chain.nonce = 1n
 

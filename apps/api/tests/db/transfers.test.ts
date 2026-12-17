@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  findFailedWithoutReceipt,
   findOpenTransfer,
   findTransfer,
   insertPendingTransfer,
   markFailed,
+  markLateReverted,
+  markLateSucceeded,
   markSucceeded,
 } from '../../src/db/transfers.ts'
 import { saveWallet } from '../../src/db/wallets.ts'
@@ -156,5 +159,80 @@ describe('transfers', () => {
 
     expect(pgCode(error)).toBe('23503')
     expect(pgConstraint(error)).toBe('transfers_sender_wallets_address_fk')
+  })
+
+  it('turns a failed transfer without a transaction hash into succeeded when its receipt arrives late', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+    await markFailed(db, hashOne, 'The bundler refused it')
+
+    const late = await markLateSucceeded(db, hashOne, transactionHash)
+
+    expect(late?.status).toBe('succeeded')
+    expect(late?.transactionHash).toBe(transactionHash)
+    expect(late?.failureReason).toBeNull()
+  })
+
+  it('never changes a failed transfer that already has a transaction hash, for a late success', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+    await markFailed(db, hashOne, 'The transfer was executed but reverted', transactionHash)
+
+    const result = await markLateSucceeded(db, hashOne, '0x' + 'dd'.repeat(32))
+
+    expect(result).toBeUndefined()
+    const found = await findTransfer(db, hashOne)
+    expect(found?.status).toBe('failed')
+    expect(found?.transactionHash).toBe(transactionHash)
+  })
+
+  it('changes nothing for a late success on a pending transfer', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+
+    expect(await markLateSucceeded(db, hashOne, transactionHash)).toBeUndefined()
+    expect((await findTransfer(db, hashOne))?.status).toBe('pending')
+  })
+
+  it('records a late revert on a failed transfer without a transaction hash, and keeps it failed', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+    await markFailed(db, hashOne, 'The bundler refused it')
+
+    const late = await markLateReverted(
+      db,
+      hashOne,
+      transactionHash,
+      'The transfer was executed but reverted',
+    )
+
+    expect(late?.status).toBe('failed')
+    expect(late?.transactionHash).toBe(transactionHash)
+    expect(late?.failureReason).toBe('The transfer was executed but reverted')
+  })
+
+  it('never changes a failed transfer that already has a transaction hash, for a late revert', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+    await markFailed(db, hashOne, 'first reason', transactionHash)
+
+    const result = await markLateReverted(db, hashOne, '0x' + 'dd'.repeat(32), 'second reason')
+
+    expect(result).toBeUndefined()
+    const found = await findTransfer(db, hashOne)
+    expect(found?.transactionHash).toBe(transactionHash)
+    expect(found?.failureReason).toBe('first reason')
+  })
+
+  it('lists only the failed transfers of one sender that have no transaction hash', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+    await markFailed(db, hashOne, 'refused')
+    await insertPendingTransfer(db, { hash: hashTwo, sender, nonce: 1n, operation })
+    await markFailed(db, hashTwo, 'reverted', transactionHash)
+
+    const listed = await findFailedWithoutReceipt(db, sender)
+
+    expect(listed.map((row) => row.hash)).toEqual([hashOne])
   })
 })
