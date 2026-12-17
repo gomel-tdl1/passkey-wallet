@@ -255,6 +255,21 @@ describe('POST /wallets', () => {
   })
 })
 
+describe('POST /wallets body types', () => {
+  it('refuses a form-encoded body, so a web form on another site cannot create a wallet', async () => {
+    const { server } = await start()
+    const { x, y } = newPublicKey()
+
+    const response = await request(server)
+      .post('/wallets')
+      .type('form')
+      .send(`passkeyId=passkey-1&publicKeyX=${x}&publicKeyY=${y}`)
+
+    expect(response.status).toBe(400)
+    expect((await request(server).get('/wallets/passkey-1')).status).toBe(404)
+  })
+})
+
 describe('a passkey ID that another request saves while this one waits for the chain', () => {
   it('refuses a different key with 409 and keeps the key that was saved first', async () => {
     const chain = new FakeChain()
