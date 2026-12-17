@@ -86,6 +86,40 @@ describe('POST /bundler: allowed methods', () => {
   })
 })
 
+describe('POST /bundler: calls without parameters', () => {
+  // viem sends eth_chainId with no params key at all. A missing key means no parameters.
+  it.each(['eth_chainId', 'pimlico_getUserOperationGasPrice'])(
+    'passes %s through when the params key is missing, as no parameters',
+    async (method) => {
+      const { server, bundler } = await start()
+      bundler.answer = async () => ({ result: '0xaa36a7' })
+
+      const response = await request(server)
+        .post('/bundler')
+        .send({ jsonrpc: '2.0', id: 0, method })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ jsonrpc: '2.0', id: 0, result: '0xaa36a7' })
+      expect(bundler.calls).toEqual([{ method, params: [] }])
+    },
+  )
+
+  it.each([
+    ['null', null],
+    ['an object', { a: 1 }],
+    ['a string', 'x'],
+  ])('refuses params that are %s with 400 and never reaches the bundler', async (_name, params) => {
+    const { server, bundler } = await start()
+
+    const response = await request(server)
+      .post('/bundler')
+      .send({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params })
+
+    expect(response.status).toBe(400)
+    expect(bundler.calls).toEqual([])
+  })
+})
+
 describe('POST /bundler: refused calls', () => {
   it.each([
     ['another EntryPoint', [sampleOperation(), OTHER_ENTRY_POINT]],
