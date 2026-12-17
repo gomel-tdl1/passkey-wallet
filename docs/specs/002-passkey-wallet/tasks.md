@@ -53,6 +53,8 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-1-shared`
 
+- [x] **Done 2026-12-17:** merged in pull request #8.
+
 - Create `packages/shared`: chain and addresses (read from the deployment folder), ABIs, and
   `buildOperation` with a sponsor step that is switched off.
 - `encodeWebAuthnSignature(result)`: turns a WebAuthn result into the wallet's signature
