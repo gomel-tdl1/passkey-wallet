@@ -77,6 +77,8 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-3-api-wallets`
 
+- [x] **Done 2026-12-17:** merged in pull request #10.
+
 - NestJS app with Zod validation and per-IP rate limits.
 - `POST /wallets`: calculates the address with the factory's `predictAddress`, saves the wallet,
   never overwrites a passkey ID. `GET /wallets/:passkeyId`.
