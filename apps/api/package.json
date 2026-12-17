@@ -31,6 +31,7 @@
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "drizzle-kit": "0.31.11",
+    "ox": "0.16.4",
     "supertest": "7.3.2",
     "typescript": "7.0.2",
     "unplugin-swc": "2.0.0"
