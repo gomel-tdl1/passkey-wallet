@@ -6,7 +6,16 @@ import {
   passkeyWalletAbi,
 } from '@passkey-wallet/shared'
 import { P256, WebAuthnP256 } from 'ox'
-import { type Address, encodeAbiParameters, encodeFunctionData, type Hex, pad, toHex } from 'viem'
+import {
+  type Address,
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  type Hex,
+  isAddress,
+  pad,
+  toHex,
+} from 'viem'
 import { formatUserOperationRequest, type UserOperation } from 'viem/account-abstraction'
 
 // A passkey made in memory. Only the test signs with it; the server sees just x and y.
@@ -88,4 +97,17 @@ export function executeCalldata(calls: Call[]): Hex {
     functionName: 'execute',
     args: [pad('0x01', { dir: 'right', size: 32 }), executionData],
   })
+}
+
+// The address with the case of one letter flipped: mixed case that is not the checksum. viem's
+// strict check refuses it, and the value is the same address in lower case.
+export function wrongChecksum(address: string): string {
+  const characters = [...getAddress(address)]
+  const index = characters.findIndex((character, i) => i > 1 && /[a-fA-F]/.test(character))
+  const letter = characters[index] ?? ''
+  characters[index] = letter === letter.toUpperCase() ? letter.toLowerCase() : letter.toUpperCase()
+  const result = characters.join('')
+  if (isAddress(result, { strict: true }))
+    throw new Error('the helper did not make a wrong checksum')
+  return result
 }

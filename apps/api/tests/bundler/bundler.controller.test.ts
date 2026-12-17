@@ -7,7 +7,7 @@ import { BundlerUnreachableError } from '../../src/bundler/bundler.service.ts'
 import { saveWallet } from '../../src/db/wallets.ts'
 import { closeApps, startApp } from '../helpers/app.ts'
 import { FakeBundler, FakeChain } from '../helpers/fakes.ts'
-import { newPasskey, rpcForm, transfer } from '../helpers/operations.ts'
+import { newPasskey, rpcForm, transfer, wrongChecksum } from '../helpers/operations.ts'
 
 const WALLET = `0x${'ab'.repeat(20)}` as Address
 const OTHER_ENTRY_POINT = `0x${'77'.repeat(20)}`
@@ -117,6 +117,27 @@ describe('POST /bundler: calls without parameters', () => {
 
     expect(response.status).toBe(400)
     expect(bundler.calls).toEqual([])
+  })
+})
+
+describe('POST /bundler: addresses with a wrong checksum', () => {
+  it('passes an estimate through when the sender and the EntryPoint have a wrong checksum', async () => {
+    const { server, bundler } = await start()
+    bundler.answer = async () => ({ result: { callGasLimit: '0x5208' } })
+    const params = [
+      { ...sampleOperation(), sender: wrongChecksum(WALLET) },
+      wrongChecksum(ENTRY_POINT_ADDRESS),
+    ]
+
+    const response = await call(server, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'eth_estimateUserOperationGas',
+      params,
+    })
+
+    expect(response.status).toBe(200)
+    expect(bundler.calls).toEqual([{ method: 'eth_estimateUserOperationGas', params }])
   })
 })
 

@@ -19,6 +19,7 @@ import {
   rpcForm,
   signOperation,
   transfer,
+  wrongChecksum,
 } from '../helpers/operations.ts'
 
 // The wallet's address, as the fake chain predicts it. Lower case, as the API stores it.
@@ -127,6 +128,33 @@ describe('POST /transfers: accepted transfers', () => {
     const response = await post(server, operation)
 
     expect(response.status).toBe(202)
+    expect(bundler.sentOperations()).toHaveLength(1)
+  })
+})
+
+describe('POST /transfers: addresses with a wrong checksum', () => {
+  it('accepts an operation whose sender has a wrong checksum, with the same hash', async () => {
+    const { server, bundler, passkey } = await start()
+    const operation = signedTransfer(passkey)
+
+    const response = await postRpc(server, { ...rpcForm(operation), sender: wrongChecksum(WALLET) })
+
+    expect(response.status).toBe(202)
+    expect(response.body.hash).toBe(getOperationHash(operation))
+    expect(bundler.sentOperations()[0]?.params[0]).toMatchObject({ sender: WALLET })
+  })
+
+  it('accepts a first operation whose factory has a wrong checksum, with the same hash', async () => {
+    const { server, bundler, passkey } = await start()
+    const operation = signedTransfer(passkey, { deployWith: passkey })
+
+    const response = await postRpc(server, {
+      ...rpcForm(operation),
+      factory: wrongChecksum(FACTORY_ADDRESS),
+    })
+
+    expect(response.status).toBe(202)
+    expect(response.body.hash).toBe(getOperationHash(operation))
     expect(bundler.sentOperations()).toHaveLength(1)
   })
 })
