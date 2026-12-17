@@ -20,6 +20,7 @@ const OTHER_ADDRESS = ('0x' + 'Cd'.repeat(20)) as Address
 const testConfig: Config = {
   databaseUrl: 'postgres://fake',
   sepoliaRpcUrl: 'https://rpc.example.invalid/fake',
+  bundlerUrl: 'https://bundler.example.invalid/rpc',
   apiPort: 3001,
 }
 
@@ -35,6 +36,11 @@ class FakeChain extends ChainService {
     if (this.beforeAnswer) await this.beforeAnswer(initData)
     if (this.shouldFail) throw new Error('RPC is down')
     return FIXED_ADDRESS
+  }
+
+  // Not used by the wallet tests. It exists because ChainService now requires it.
+  async getNonce(_sender: Address): Promise<bigint> {
+    throw new Error('getNonce is not used by the wallet tests')
   }
 }
 

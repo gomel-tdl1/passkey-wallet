@@ -7,6 +7,7 @@ describe('ViemChainService', () => {
     const service = new ViemChainService({
       databaseUrl: 'postgres://fake',
       sepoliaRpcUrl: 'https://rpc.example.invalid/fake',
+      bundlerUrl: 'https://bundler.example.invalid/rpc',
       apiPort: 3001,
     })
 
