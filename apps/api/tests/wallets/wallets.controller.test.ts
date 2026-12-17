@@ -138,9 +138,10 @@ describe('POST /wallets', () => {
       .post('/wallets')
       .send({ passkeyId: 'passkey-1', publicKeyX: x, publicKeyY: y })
 
+    const other = newPublicKey()
     const second = await request(server)
       .post('/wallets')
-      .send({ passkeyId: 'passkey-2', publicKeyX: newPublicKey().x, publicKeyY: newPublicKey().y })
+      .send({ passkeyId: 'passkey-2', publicKeyX: other.x, publicKeyY: other.y })
 
     expect(second.status).toBe(409)
     expect((await request(server).get('/wallets/passkey-2')).status).toBe(404)
