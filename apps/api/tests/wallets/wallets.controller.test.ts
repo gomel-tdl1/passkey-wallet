@@ -10,9 +10,12 @@ import { AppModule } from '../../src/app.module.ts'
 import { ChainService } from '../../src/chain/chain.service.ts'
 import { CONFIG, type Config } from '../../src/config.ts'
 import { DATABASE } from '../../src/db/database.token.ts'
+import { saveWallet } from '../../src/db/wallets.ts'
 import { createTestDatabase } from '../helpers/database.ts'
 
 const FIXED_ADDRESS = ('0x' + 'Ab'.repeat(20)) as Address
+// The address of a wallet saved by a concurrent request in the race tests.
+const OTHER_ADDRESS = ('0x' + 'Cd'.repeat(20)) as Address
 
 const testConfig: Config = {
   databaseUrl: 'postgres://fake',
@@ -24,9 +27,12 @@ const testConfig: Config = {
 class FakeChain extends ChainService {
   readonly received: HexString[] = []
   shouldFail = false
+  // Runs while the chain is answering, so a test can simulate a concurrent request.
+  beforeAnswer?: (initData: HexString) => Promise<void>
 
   async predictAddress(initData: HexString): Promise<Address> {
     this.received.push(initData)
+    if (this.beforeAnswer) await this.beforeAnswer(initData)
     if (this.shouldFail) throw new Error('RPC is down')
     return FIXED_ADDRESS
   }
@@ -45,11 +51,12 @@ const apps: NestExpressApplication[] = []
 
 // A fresh app for each test: its own database, its own fake chain, its own rate limits.
 async function start(chain = new FakeChain()) {
+  const db = await createTestDatabase()
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CONFIG)
     .useValue(testConfig)
     .overrideProvider(DATABASE)
-    .useValue(await createTestDatabase())
+    .useValue(db)
     .overrideProvider(ChainService)
     .useValue(chain)
     .compile()
@@ -58,7 +65,7 @@ async function start(chain = new FakeChain()) {
   configureApp(app)
   await app.init()
   apps.push(app)
-  return { server: app.getHttpServer(), chain }
+  return { server: app.getHttpServer(), chain, db }
 }
 
 afterEach(async () => {
@@ -221,7 +228,8 @@ describe('POST /wallets', () => {
 
     for (let i = 0; i < 10; i++) {
       const { x, y } = newPublicKey()
-      // Each request is a valid content check: the first saves, the rest refuse the same address.
+      // The first request saves a wallet. The other nine use new keys with the same address, so
+      // each is refused with 409. None of them is limited yet, so none is a 429.
       const response = await request(server)
         .post('/wallets')
         .send({ passkeyId: `passkey-${i}`, publicKeyX: x, publicKeyY: y })
@@ -244,6 +252,89 @@ describe('POST /wallets', () => {
       .send(JSON.stringify({ passkeyId: 'a'.repeat(11_000) }))
 
     expect(response.status).toBe(413)
+  })
+})
+
+describe('a passkey ID that another request saves while this one waits for the chain', () => {
+  it('refuses a different key with 409 and keeps the key that was saved first', async () => {
+    const chain = new FakeChain()
+    const { server, db } = await start(chain)
+    const saved = newPublicKey()
+    const posted = newPublicKey()
+    chain.beforeAnswer = async () => {
+      await saveWallet(db, {
+        passkeyId: 'passkey-1',
+        publicKeyX: saved.x,
+        publicKeyY: saved.y,
+        address: OTHER_ADDRESS,
+      })
+    }
+
+    const response = await request(server)
+      .post('/wallets')
+      .send({ passkeyId: 'passkey-1', publicKeyX: posted.x, publicKeyY: posted.y })
+
+    expect(response.status).toBe(409)
+    expect(response.body.message).toBe('This passkey ID is already saved with another key')
+
+    const found = await request(server).get('/wallets/passkey-1')
+    expect(found.body.publicKeyX).toBe(saved.x)
+    expect(found.body.publicKeyY).toBe(saved.y)
+  })
+
+  it('answers 200 with the saved wallet when the concurrent row has the same key', async () => {
+    const chain = new FakeChain()
+    const { server, db } = await start(chain)
+    const { x, y } = newPublicKey()
+    chain.beforeAnswer = async () => {
+      await saveWallet(db, {
+        passkeyId: 'passkey-1',
+        publicKeyX: x,
+        publicKeyY: y,
+        address: OTHER_ADDRESS,
+      })
+    }
+
+    const response = await request(server)
+      .post('/wallets')
+      .send({ passkeyId: 'passkey-1', publicKeyX: x, publicKeyY: y })
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      passkeyId: 'passkey-1',
+      publicKeyX: x,
+      publicKeyY: y,
+      address: OTHER_ADDRESS.toLowerCase(),
+    })
+  })
+})
+
+describe('a saved passkey ID, while the chain is down', () => {
+  it('answers a retry with the same key from the stored wallet, and refuses another key, without calling the chain', async () => {
+    const chain = new FakeChain()
+    const { server } = await start(chain)
+    const first = newPublicKey()
+    const created = await request(server)
+      .post('/wallets')
+      .send({ passkeyId: 'passkey-1', publicKeyX: first.x, publicKeyY: first.y })
+    expect(created.status).toBe(201)
+
+    chain.shouldFail = true
+    const callsBefore = chain.received.length
+
+    const retry = await request(server)
+      .post('/wallets')
+      .send({ passkeyId: 'passkey-1', publicKeyX: first.x, publicKeyY: first.y })
+    expect(retry.status).toBe(200)
+    expect(retry.body).toEqual(created.body)
+
+    const other = newPublicKey()
+    const refused = await request(server)
+      .post('/wallets')
+      .send({ passkeyId: 'passkey-1', publicKeyX: other.x, publicKeyY: other.y })
+    expect(refused.status).toBe(409)
+
+    expect(chain.received).toHaveLength(callsBefore)
   })
 })
 
