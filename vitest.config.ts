@@ -30,6 +30,9 @@ export default defineConfig({
           name: 'api',
           include: [`apps/api/tests/${testFile}`],
           exclude: excluded,
+          // Each test starts an in-memory Postgres and runs its migrations, which takes seconds on CI.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],
