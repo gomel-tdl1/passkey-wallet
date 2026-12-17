@@ -34,7 +34,10 @@ export async function findTransfer(db: Database, hash: string): Promise<Transfer
   return row
 }
 
-export async function findOpenTransfer(db: Database, sender: string): Promise<Transfer | undefined> {
+export async function findOpenTransfer(
+  db: Database,
+  sender: string,
+): Promise<Transfer | undefined> {
   const [row] = await db
     .select()
     .from(transfers)

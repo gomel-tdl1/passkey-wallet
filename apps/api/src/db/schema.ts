@@ -1,12 +1,5 @@
 import { sql } from 'drizzle-orm'
-import {
-  check,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core'
+import { check, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 // One row per passkey. The public key and address are public; none of them can move funds.
 export const wallets = pgTable(

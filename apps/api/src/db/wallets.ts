@@ -40,7 +40,10 @@ export async function findWallet(db: Database, passkeyId: string): Promise<Walle
 }
 
 // Finds the wallet with this address. Addresses are stored in lower case.
-export async function findWalletByAddress(db: Database, address: string): Promise<Wallet | undefined> {
+export async function findWalletByAddress(
+  db: Database,
+  address: string,
+): Promise<Wallet | undefined> {
   const [row] = await db
     .select()
     .from(wallets)

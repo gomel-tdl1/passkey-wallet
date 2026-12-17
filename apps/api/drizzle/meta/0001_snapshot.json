@@ -88,12 +88,8 @@
           "name": "transfers_sender_wallets_address_fk",
           "tableFrom": "transfers",
           "tableTo": "wallets",
-          "columnsFrom": [
-            "sender"
-          ],
-          "columnsTo": [
-            "address"
-          ],
+          "columnsFrom": ["sender"],
+          "columnsTo": ["address"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -160,9 +156,7 @@
         "wallets_address_unique": {
           "name": "wallets_address_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "address"
-          ]
+          "columns": ["address"]
         }
       },
       "policies": {},

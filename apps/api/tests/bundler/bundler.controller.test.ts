@@ -11,7 +11,7 @@ import { newPasskey, rpcForm, transfer } from '../helpers/operations.ts'
 
 const WALLET = `0x${'ab'.repeat(20)}` as Address
 const OTHER_ENTRY_POINT = `0x${'77'.repeat(20)}`
-const UNKNOWN_SENDER = `0x${'12'.repeat(20)}`
+const UNKNOWN_SENDER = `0x${'12'.repeat(20)}` as Address
 
 afterEach(closeApps)
 
