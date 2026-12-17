@@ -117,10 +117,11 @@ describe('wallets', () => {
   it('creates the wallets table with the expected columns', async () => {
     const db = await createTestDatabase()
 
-    const result = await db.execute<{ column_name: string }>(
+    // Type-only cast: Database uses the base Drizzle result type, so execute() is typed unknown.
+    const result = (await db.execute<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_name = 'wallets' order by ordinal_position`,
-    )
+    )) as unknown as { rows: { column_name: string }[] }
     const columns = result.rows.map((row) => row.column_name)
 
     expect(columns).toEqual(['passkey_id', 'public_key_x', 'public_key_y', 'address', 'created_at'])
