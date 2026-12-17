@@ -1,12 +1,37 @@
+import { resolve } from 'node:path'
+import swc from 'unplugin-swc'
 import { defineConfig } from 'vitest/config'
 
 // Same file names as tools/check-test-placement.ts, so an accepted test is never skipped.
 const testFile = '**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'
 
+// Playwright runs tests/e2e; Hardhat runs the contract tests.
+const excluded = ['**/node_modules/**', 'tests/e2e/**', 'packages/contracts/**']
+
 export default defineConfig({
   test: {
-    include: [`tests/${testFile}`, `{apps,packages,labs}/*/tests/${testFile}`],
-    // Playwright runs tests/e2e; Hardhat runs the contract tests.
-    exclude: ['**/node_modules/**', 'tests/e2e/**', 'packages/contracts/**'],
+    projects: [
+      {
+        test: {
+          name: 'default',
+          include: [`tests/${testFile}`, `{apps,packages,labs}/*/tests/${testFile}`],
+          exclude: [...excluded, 'apps/api/tests/**'],
+        },
+      },
+      {
+        // NestJS needs decorator metadata, which Vite's esbuild does not emit. SWC does.
+        plugins: [
+          swc.vite({
+            tsconfigFile: resolve(import.meta.dirname, 'apps/api/tsconfig.json'),
+            module: { type: 'es6' },
+          }),
+        ],
+        test: {
+          name: 'api',
+          include: [`apps/api/tests/${testFile}`],
+          exclude: excluded,
+        },
+      },
+    ],
   },
 })
