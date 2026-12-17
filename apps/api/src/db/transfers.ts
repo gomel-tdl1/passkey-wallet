@@ -138,3 +138,24 @@ export async function markLateReverted(
     .returning()
   return row
 }
+
+// Saves a transfer that was refused without being sent, because an earlier transfer of the wallet
+// went through. It is failed, with no transaction hash, so it can never be sent later.
+export async function insertRefusedTransfer(
+  db: Database,
+  input: PendingTransferInput & { reason: string },
+): Promise<Transfer> {
+  const [row] = await db
+    .insert(transfers)
+    .values({
+      hash: input.hash,
+      sender: input.sender.toLowerCase(),
+      nonce: input.nonce.toString(),
+      operation: input.operation,
+      status: 'failed',
+      failureReason: input.reason,
+    })
+    .returning()
+  if (!row) throw new Error(`Transfer ${input.hash} was not saved`)
+  return row
+}

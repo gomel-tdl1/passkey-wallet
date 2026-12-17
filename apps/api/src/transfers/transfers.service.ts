@@ -32,6 +32,7 @@ import {
   findOpenTransfer,
   findTransfer,
   insertPendingTransfer,
+  insertRefusedTransfer,
   markFailed,
   markLateReverted,
   markLateSucceeded,
@@ -67,6 +68,10 @@ const receiptSchema = z.object({
 })
 
 type Receipt = { success: boolean; transactionHash: string }
+
+function toReceipt(data: z.infer<typeof receiptSchema>): Receipt {
+  return { success: data.success, transactionHash: data.receipt.transactionHash.toLowerCase() }
+}
 
 // The bundler's error codes for a refusal by ERC-4337 validation: it checked the operation and
 // did not take it. Every other error code may mean the operation is in its pool, so it is pending.
@@ -193,7 +198,7 @@ export class TransfersService {
       throw new ConflictException(NONCE_MESSAGE)
     }
 
-    await this.checkEarlierRefusals(wallet.address, operation.nonce)
+    await this.checkEarlierRefusals(wallet.address, operation.nonce, hash, rpc)
 
     let transfer: Transfer
     try {
@@ -256,10 +261,7 @@ export class TransfersService {
     const parsed = receiptSchema.safeParse(answer.result)
     if (!parsed.success) return undefined
     if (parsed.data.userOpHash.toLowerCase() !== hash) return undefined
-    return {
-      success: parsed.data.success,
-      transactionHash: parsed.data.receipt.transactionHash.toLowerCase(),
-    }
+    return toReceipt(parsed.data)
   }
 
   // Records a receipt on a pending transfer, or on a failed one that has no receipt yet. Any other
@@ -295,26 +297,58 @@ export class TransfersService {
   }
 
   // A refused transfer may still be in the bundler's pool. Before a new transfer is saved, each
-  // failed transfer of this wallet with no receipt, and a nonce below the new one, is checked. If
-  // one has a receipt, it went through and the new transfer is refused.
-  private async checkEarlierRefusals(sender: string, nonce: bigint): Promise<void> {
+  // failed transfer of this wallet with no receipt, and a nonce below the new one, is checked. The
+  // answer must be clear: no receipt, or a receipt for that exact operation. If one has a receipt,
+  // it went through: the new transfer is stored as refused, so it can never be sent, and it is
+  // refused. Any other answer means we cannot tell, so the new transfer waits (503).
+  private async checkEarlierRefusals(
+    sender: string,
+    nonce: bigint,
+    hash: string,
+    rpc: RpcOperation,
+  ): Promise<void> {
     const earlier = (await findFailedWithoutReceipt(this.db, sender)).filter(
       (transfer) => BigInt(transfer.nonce) < nonce,
     )
     for (const transfer of earlier) {
-      let receipt: Receipt | undefined
-      try {
-        receipt = await this.receiptOf(transfer.hash)
-      } catch (error) {
-        if (error instanceof BundlerUnreachableError) {
-          throw new ServiceUnavailableException('The bundler could not be reached, try again later')
-        }
-        throw error
-      }
-      if (receipt) {
-        await this.recordReceipt(transfer, receipt)
-        throw new ConflictException(EARLIER_WENT_THROUGH_MESSAGE)
-      }
+      const receipt = await this.clearReceiptOf(transfer.hash)
+      if (!receipt) continue
+      await this.recordReceipt(transfer, receipt)
+      await this.storeRefusal(hash, sender, nonce, rpc)
+      throw new ConflictException(EARLIER_WENT_THROUGH_MESSAGE)
+    }
+  }
+
+  // Asks for a receipt and accepts only two answers: no receipt, or a receipt for this operation.
+  // Any other answer, or no answer, gives 503 and changes nothing.
+  private async clearReceiptOf(hash: string): Promise<Receipt | undefined> {
+    const unclear = () =>
+      new ServiceUnavailableException('The bundler did not answer clearly, try again later')
+    let answer: JsonRpcResponse
+    try {
+      answer = await this.bundler.request('eth_getUserOperationReceipt', [hash])
+    } catch {
+      throw unclear()
+    }
+    if ('error' in answer) throw unclear()
+    if (answer.result === null) return undefined
+    const parsed = receiptSchema.safeParse(answer.result)
+    if (!parsed.success || parsed.data.userOpHash.toLowerCase() !== hash) throw unclear()
+    return toReceipt(parsed.data)
+  }
+
+  // Saves the refused transfer. A copy of the same request that won the race already saved it.
+  private async storeRefusal(hash: string, sender: string, nonce: bigint, rpc: RpcOperation) {
+    try {
+      await insertRefusedTransfer(this.db, {
+        hash,
+        sender,
+        nonce,
+        operation: rpc,
+        reason: EARLIER_WENT_THROUGH_MESSAGE,
+      })
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
     }
   }
 
