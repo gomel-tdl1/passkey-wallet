@@ -495,6 +495,39 @@ describe('GET /transfers/:hash: a failed transfer with no receipt is re-checked 
   })
 })
 
+describe('POST /transfers: the earlier-refusal check is all or nothing', () => {
+  it('saves nothing when the refused transfer cannot be stored, so a retry is refused the same way', async () => {
+    const { server, db, bundler, passkey, refusedHash } = await refusedFirst()
+    answerReceipts(bundler, (hash) => receiptOf(true, hash))
+    // Storage fails for the refused transfer only, as a database outage would: a trigger that
+    // rejects that row. The trigger is removed afterwards, which is storage working again.
+    await db.execute(
+      "CREATE FUNCTION refuse_storage() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'storage is down'; END; $$",
+    )
+    await db.execute(
+      "CREATE TRIGGER refuse_storage BEFORE INSERT ON transfers FOR EACH ROW WHEN (NEW.failure_reason LIKE 'An earlier%') EXECUTE FUNCTION refuse_storage()",
+    )
+    const next = signedTransfer(passkey, { nonce: 1n, to: OTHER_RECIPIENT })
+
+    const failed = await post(server, next)
+
+    expect(failed.status).toBe(500)
+    const earlier = await findTransfer(db, refusedHash)
+    expect(earlier?.status).toBe('failed')
+    expect(earlier?.transactionHash).toBeNull()
+    expect(await findTransfer(db, getOperationHash(next))).toBeUndefined()
+
+    await db.execute('DROP TRIGGER refuse_storage ON transfers')
+    const retry = await post(server, next)
+
+    expect(retry.status).toBe(409)
+    expect(retry.body.message).toBe(
+      'An earlier transfer from this wallet went through; check its status before sending again',
+    )
+    expect(bundler.sentOperations()).toHaveLength(1)
+  })
+})
+
 describe('GET /transfers/:hash: receipts are matched to their operation', () => {
   it.each([true, false])(
     'ignores a receipt for another operation (success %s): the transfer stays pending and the wallet stays busy',
