@@ -13,6 +13,12 @@ function pgCode(error: unknown): string | undefined {
   return e.code ?? e.cause?.code
 }
 
+// The name of the violated constraint, so each test proves its own rule.
+function pgConstraint(error: unknown): string | undefined {
+  const e = error as { constraint?: string; cause?: { constraint?: string } }
+  return e.constraint ?? e.cause?.constraint
+}
+
 describe('wallets', () => {
   it('saves a wallet and reads it back', async () => {
     const db = await createTestDatabase()
@@ -95,7 +101,7 @@ describe('wallets', () => {
     expect(pgCode(error)).toBe('23505')
   })
 
-  it('rejects a public key that is not 32 bytes of hex', async () => {
+  it('rejects a public key X that is not 32 bytes of hex', async () => {
     const db = await createTestDatabase()
 
     const error = await saveWallet(db, {
@@ -106,6 +112,53 @@ describe('wallets', () => {
     }).catch((e: unknown) => e)
 
     expect(pgCode(error)).toBe('23514')
+    expect(pgConstraint(error)).toBe('public_key_x_format')
+  })
+
+  it('rejects a public key Y that is not 32 bytes of hex', async () => {
+    const db = await createTestDatabase()
+
+    const error = await saveWallet(db, {
+      passkeyId: 'passkey-1',
+      publicKeyX: x,
+      publicKeyY: '0x1234',
+      address,
+    }).catch((e: unknown) => e)
+
+    expect(pgCode(error)).toBe('23514')
+    expect(pgConstraint(error)).toBe('public_key_y_format')
+  })
+
+  it('rejects an address that is not 20 bytes of hex', async () => {
+    const db = await createTestDatabase()
+
+    const error = await saveWallet(db, {
+      passkeyId: 'passkey-1',
+      publicKeyX: x,
+      publicKeyY: y,
+      address: '0x1234',
+    }).catch((e: unknown) => e)
+
+    expect(pgCode(error)).toBe('23514')
+    expect(pgConstraint(error)).toBe('address_format')
+  })
+
+  it('saves upper-case public keys in lower case', async () => {
+    const db = await createTestDatabase()
+
+    const result = await saveWallet(db, {
+      passkeyId: 'passkey-1',
+      publicKeyX: '0x' + 'AA'.repeat(32),
+      publicKeyY: '0x' + 'BB'.repeat(32),
+      address,
+    })
+
+    expect(result.wallet.publicKeyX).toBe('0x' + 'aa'.repeat(32))
+    expect(result.wallet.publicKeyY).toBe('0x' + 'bb'.repeat(32))
+
+    const found = await findWallet(db, 'passkey-1')
+    expect(found?.publicKeyX).toBe('0x' + 'aa'.repeat(32))
+    expect(found?.publicKeyY).toBe('0x' + 'bb'.repeat(32))
   })
 
   it('returns undefined for an unknown passkey ID', async () => {
