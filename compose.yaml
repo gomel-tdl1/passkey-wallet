@@ -1,0 +1,20 @@
+# Local Postgres for the API. Set POSTGRES_PASSWORD in .env (see env.example).
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: passkey
+      POSTGRES_DB: passkey_wallet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U passkey -d passkey_wallet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
