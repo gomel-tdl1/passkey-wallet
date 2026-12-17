@@ -1,4 +1,12 @@
-import { type Address, encodeAbiParameters, encodeFunctionData, type Hex, pad } from 'viem'
+import {
+  type Address,
+  decodeAbiParameters,
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeFunctionData,
+  type Hex,
+  pad,
+} from 'viem'
 import { getUserOperationHash, type UserOperation } from 'viem/account-abstraction'
 import { accountFactoryAbi, passkeyWalletAbi } from './abis.ts'
 import { CHAIN_ID, ENTRY_POINT_ADDRESS, FACTORY_ADDRESS } from './chain.ts'
@@ -17,27 +25,47 @@ export function encodeInitData(x: Hex, y: Hex): Hex {
   })
 }
 
+// The execution data of a batch: a list of calls, each with a target, an amount and data.
+const CALL_LIST = [
+  {
+    type: 'tuple[]',
+    components: [
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'data', type: 'bytes' },
+    ],
+  },
+] as const
+
 // One plain ETH transfer, as the single call of a batch.
 export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
-  const executionData = encodeAbiParameters(
-    [
-      {
-        type: 'tuple[]',
-        components: [
-          { name: 'to', type: 'address' },
-          { name: 'value', type: 'uint256' },
-          { name: 'data', type: 'bytes' },
-        ],
-      },
-    ],
-    [[{ to: call.to, value: call.value, data: '0x' }]],
-  )
+  const executionData = encodeAbiParameters(CALL_LIST, [
+    [{ to: call.to, value: call.value, data: '0x' }],
+  ])
 
   return encodeFunctionData({
     abi: passkeyWalletAbi,
     functionName: 'execute',
     args: [BATCH_MODE, executionData],
   })
+}
+
+// The inverse of encodeTransfer. Returns undefined unless the call data is exactly one plain ETH
+// transfer that encodeTransfer would build: a batch with two calls, a call with data, or another
+// function gives undefined.
+export function decodeTransfer(callData: Hex): { to: Address; value: bigint } | undefined {
+  try {
+    const decoded = decodeFunctionData({ abi: passkeyWalletAbi, data: callData })
+    if (decoded.functionName !== 'execute') return undefined
+
+    const [calls] = decodeAbiParameters(CALL_LIST, decoded.args[1])
+    if (calls.length !== 1) return undefined
+    const transfer = { to: calls[0]!.to, value: calls[0]!.value }
+
+    return encodeTransfer(transfer).toLowerCase() === callData.toLowerCase() ? transfer : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export type OperationInput = {
