@@ -59,8 +59,9 @@ export function decodeTransfer(callData: Hex): { to: Address; value: bigint } | 
     if (decoded.functionName !== 'execute') return undefined
 
     const [calls] = decodeAbiParameters(CALL_LIST, decoded.args[1])
-    if (calls.length !== 1) return undefined
-    const transfer = { to: calls[0]!.to, value: calls[0]!.value }
+    const [call] = calls
+    if (calls.length !== 1 || !call) return undefined
+    const transfer = { to: call.to, value: call.value }
 
     return encodeTransfer(transfer).toLowerCase() === callData.toLowerCase() ? transfer : undefined
   } catch {

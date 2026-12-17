@@ -74,14 +74,14 @@ const GAS_AND_FEES = {
 // Any other failure is an error of the test, so it is thrown.
 async function entryPointAccepts(context: Context, operation: UserOperation): Promise<boolean> {
   const attempt = await submit(context, operation).then(
-    (outcome) => outcome,
-    (error: unknown) => error,
+    (outcome) => ({ outcome }),
+    (error: unknown) => ({ error }),
   )
-  if (attempt instanceof Error) {
-    await expectFailedOp(context, Promise.reject(attempt), 'AA24 signature error')
+  if ('error' in attempt) {
+    await expectFailedOp(context, Promise.reject(attempt.error), 'AA24 signature error')
     return false
   }
-  assert.equal(attempt.success, true)
+  assert.equal(attempt.outcome.success, true)
   return true
 }
 
