@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { Database } from './client.ts'
 import { type StoredOperation, type Transfer, transfers } from './schema.ts'
 
@@ -78,6 +78,63 @@ export async function markFailed(
       updatedAt: new Date(),
     })
     .where(and(eq(transfers.hash, hash), eq(transfers.status, 'pending')))
+    .returning()
+  return row
+}
+
+// Failed transfers of one wallet that have no transaction hash. A receipt may still exist for them.
+export async function findFailedWithoutReceipt(db: Database, sender: string): Promise<Transfer[]> {
+  return db
+    .select()
+    .from(transfers)
+    .where(
+      and(
+        eq(transfers.sender, sender.toLowerCase()),
+        eq(transfers.status, 'failed'),
+        isNull(transfers.transactionHash),
+      ),
+    )
+}
+
+// The one change allowed to a failed transfer: its receipt arrives late and says it succeeded. Only
+// a failed transfer without a transaction hash changes. Any other row is left alone.
+export async function markLateSucceeded(
+  db: Database,
+  hash: string,
+  transactionHash: string,
+): Promise<Transfer | undefined> {
+  const [row] = await db
+    .update(transfers)
+    .set({ status: 'succeeded', transactionHash, failureReason: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(transfers.hash, hash),
+        eq(transfers.status, 'failed'),
+        isNull(transfers.transactionHash),
+      ),
+    )
+    .returning()
+  return row
+}
+
+// A late receipt that says the transfer was executed and reverted. The failed transfer gets its
+// transaction hash. Only a failed transfer without a transaction hash changes.
+export async function markLateReverted(
+  db: Database,
+  hash: string,
+  transactionHash: string,
+  reason: string,
+): Promise<Transfer | undefined> {
+  const [row] = await db
+    .update(transfers)
+    .set({ transactionHash, failureReason: reason, updatedAt: new Date() })
+    .where(
+      and(
+        eq(transfers.hash, hash),
+        eq(transfers.status, 'failed'),
+        isNull(transfers.transactionHash),
+      ),
+    )
     .returning()
   return row
 }
