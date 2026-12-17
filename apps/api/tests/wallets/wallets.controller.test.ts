@@ -166,6 +166,7 @@ describe('POST /wallets', () => {
     ['an empty passkey ID', ''],
     ['a passkey ID with a slash', 'abc/def'],
     ['a passkey ID with padding', 'abc='],
+    ['a passkey ID of 1365 characters', 'a'.repeat(1365)],
     ['a passkey ID of 1367 characters', 'a'.repeat(1367)],
   ])('refuses %s', async (_name, passkeyId) => {
     const { server } = await start()
@@ -178,13 +179,13 @@ describe('POST /wallets', () => {
     expect(response.status).toBe(400)
   })
 
-  it('accepts a passkey ID of exactly 1366 characters', async () => {
+  it('accepts a passkey ID of exactly 1364 characters (1023 bytes)', async () => {
     const { server } = await start()
     const { x, y } = newPublicKey()
 
     const response = await request(server)
       .post('/wallets')
-      .send({ passkeyId: 'a'.repeat(1366), publicKeyX: x, publicKeyY: y })
+      .send({ passkeyId: 'a'.repeat(1364), publicKeyX: x, publicKeyY: y })
 
     expect(response.status).toBe(201)
   })
