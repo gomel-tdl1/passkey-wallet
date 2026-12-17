@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Test } from '@nestjs/testing'
 import { encodeInitData } from '@passkey-wallet/shared'
 import { Hex, P256 } from 'ox'
@@ -25,14 +25,10 @@ class FakeChain extends ChainService {
   readonly received: HexString[] = []
   shouldFail = false
 
-  constructor(private readonly address: Address = FIXED_ADDRESS) {
-    super()
-  }
-
   async predictAddress(initData: HexString): Promise<Address> {
     this.received.push(initData)
     if (this.shouldFail) throw new Error('RPC is down')
-    return this.address
+    return FIXED_ADDRESS
   }
 }
 
@@ -45,7 +41,7 @@ function newPublicKey(): { x: string; y: string } {
   }
 }
 
-const apps: INestApplication[] = []
+const apps: NestExpressApplication[] = []
 
 // A fresh app for each test: its own database, its own fake chain, its own rate limits.
 async function start(chain = new FakeChain()) {
@@ -58,7 +54,7 @@ async function start(chain = new FakeChain()) {
     .useValue(chain)
     .compile()
 
-  const app = moduleRef.createNestApplication()
+  const app = moduleRef.createNestApplication<NestExpressApplication>()
   configureApp(app)
   await app.init()
   apps.push(app)
