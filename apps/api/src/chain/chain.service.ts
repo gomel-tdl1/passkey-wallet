@@ -1,11 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { accountFactoryAbi, chain, FACTORY_ADDRESS } from '@passkey-wallet/shared'
+import {
+  accountFactoryAbi,
+  chain,
+  ENTRY_POINT_ADDRESS,
+  entryPointAbi,
+  FACTORY_ADDRESS,
+} from '@passkey-wallet/shared'
 import { type Address, createPublicClient, type Hex, http, type PublicClient } from 'viem'
 import { CONFIG, type Config } from '../config.ts'
 
 // Asks the chain for a wallet address. Only reads; this service holds no keys.
 export abstract class ChainService {
   abstract predictAddress(initData: Hex): Promise<Address>
+  // The next nonce the EntryPoint will accept for this sender (key 0).
+  abstract getNonce(sender: Address): Promise<bigint>
 }
 
 @Injectable()
@@ -26,6 +34,15 @@ export class ViemChainService extends ChainService {
       abi: accountFactoryAbi,
       functionName: 'predictAddress',
       args: [initData],
+    })
+  }
+
+  getNonce(sender: Address): Promise<bigint> {
+    return this.client.readContract({
+      address: ENTRY_POINT_ADDRESS,
+      abi: entryPointAbi,
+      functionName: 'getNonce',
+      args: [sender, 0n],
     })
   }
 }
