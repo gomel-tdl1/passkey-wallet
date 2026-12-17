@@ -246,7 +246,7 @@ export class TransfersService {
         return { httpStatus: 202, body: toView(transfer) }
       // A validation refusal means the bundler did not take it. The wallet is free again.
       const failed = await markFailed(this.db, transfer.hash, answer.error.message)
-      return { httpStatus: 422, body: toView(failed ?? (await this.reread(transfer))) }
+      return { httpStatus: 422, body: toView(failed ?? (await this.reread(this.db, transfer))) }
     }
 
     return { httpStatus: 202, body: toView(transfer) }
@@ -266,21 +266,25 @@ export class TransfersService {
 
   // Records a receipt on a pending transfer, or on a failed one that has no receipt yet. Any other
   // row is returned as it is.
-  private async recordReceipt(stored: Transfer, receipt: Receipt): Promise<Transfer> {
+  private async recordReceipt(
+    executor: Database,
+    stored: Transfer,
+    receipt: Receipt,
+  ): Promise<Transfer> {
     const { success, transactionHash } = receipt
     let updated: Transfer | undefined
     if (stored.status === 'pending') {
       updated = success
-        ? await markSucceeded(this.db, stored.hash, transactionHash)
-        : await markFailed(this.db, stored.hash, REVERTED_MESSAGE, transactionHash)
+        ? await markSucceeded(executor, stored.hash, transactionHash)
+        : await markFailed(executor, stored.hash, REVERTED_MESSAGE, transactionHash)
     } else if (stored.status === 'failed' && !stored.transactionHash) {
       updated = success
-        ? await markLateSucceeded(this.db, stored.hash, transactionHash)
-        : await markLateReverted(this.db, stored.hash, transactionHash, REVERTED_MESSAGE)
+        ? await markLateSucceeded(executor, stored.hash, transactionHash)
+        : await markLateReverted(executor, stored.hash, transactionHash, REVERTED_MESSAGE)
     } else {
       return stored
     }
-    return updated ?? (await this.reread(stored))
+    return updated ?? (await this.reread(executor, stored))
   }
 
   // Reads what really happened for a pending transfer, or a failed one with no receipt yet. Anything
@@ -293,7 +297,7 @@ export class TransfersService {
       // The bundler is down or refused the question. The stored status is still the truth we have.
       return stored
     }
-    return receipt ? this.recordReceipt(stored, receipt) : stored
+    return receipt ? this.recordReceipt(this.db, stored, receipt) : stored
   }
 
   // A refused transfer may still be in the bundler's pool. Before a new transfer is saved, each
@@ -313,8 +317,23 @@ export class TransfersService {
     for (const transfer of earlier) {
       const receipt = await this.clearReceiptOf(transfer.hash)
       if (!receipt) continue
-      await this.recordReceipt(transfer, receipt)
-      await this.storeRefusal(hash, sender, nonce, rpc)
+      // The receipt and the refused transfer are saved together, or not at all. A failed save must
+      // leave the earlier transfer unchanged, so that a retry is refused the same way.
+      try {
+        await this.db.transaction(async (tx) => {
+          await this.recordReceipt(tx, transfer, receipt)
+          await insertRefusedTransfer(tx, {
+            hash,
+            sender,
+            nonce,
+            operation: rpc,
+            reason: EARLIER_WENT_THROUGH_MESSAGE,
+          })
+        })
+      } catch (error) {
+        // A copy of this request saved the refusal first. It also recorded the same receipt.
+        if (!isUniqueViolation(error)) throw error
+      }
       throw new ConflictException(EARLIER_WENT_THROUGH_MESSAGE)
     }
   }
@@ -337,21 +356,6 @@ export class TransfersService {
     return toReceipt(parsed.data)
   }
 
-  // Saves the refused transfer. A copy of the same request that won the race already saved it.
-  private async storeRefusal(hash: string, sender: string, nonce: bigint, rpc: RpcOperation) {
-    try {
-      await insertRefusedTransfer(this.db, {
-        hash,
-        sender,
-        nonce,
-        operation: rpc,
-        reason: EARLIER_WENT_THROUGH_MESSAGE,
-      })
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error
-    }
-  }
-
   private async nonceOf(sender: Address): Promise<bigint> {
     try {
       return await this.chain.getNonce(sender)
@@ -360,7 +364,7 @@ export class TransfersService {
     }
   }
 
-  private async reread(transfer: Transfer): Promise<Transfer> {
-    return (await findTransfer(this.db, transfer.hash)) ?? transfer
+  private async reread(executor: Database, transfer: Transfer): Promise<Transfer> {
+    return (await findTransfer(executor, transfer.hash)) ?? transfer
   }
 }
