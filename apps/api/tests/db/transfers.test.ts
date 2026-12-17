@@ -235,4 +235,17 @@ describe('transfers', () => {
 
     expect(listed.map((row) => row.hash)).toEqual([hashOne])
   })
+
+  it('leaves a pending transfer unchanged when a late revert is recorded on it', async () => {
+    const db = await databaseWithWallet()
+    await insertPendingTransfer(db, { hash: hashOne, sender, nonce: 0n, operation })
+
+    const result = await markLateReverted(db, hashOne, transactionHash, 'reverted')
+
+    expect(result).toBeUndefined()
+    const found = await findTransfer(db, hashOne)
+    expect(found?.status).toBe('pending')
+    expect(found?.transactionHash).toBeNull()
+    expect(found?.failureReason).toBeNull()
+  })
 })
