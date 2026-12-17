@@ -67,6 +67,8 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-2-database`
 
+- [x] **Done 2026-12-17:** merged in pull request #9.
+
 - Docker Compose with Postgres for local use, Drizzle schema for `wallets`, and a migration.
 - Tests with an in-memory Postgres: save and read a wallet; a second save with the same passkey ID
   does not overwrite it; the address is unique.
