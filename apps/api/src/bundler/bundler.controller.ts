@@ -20,7 +20,8 @@ const envelopeSchema = z.strictObject({
   jsonrpc: z.literal('2.0'),
   id: z.union([z.number(), z.string()]),
   method: z.string(),
-  params: z.array(z.unknown()),
+  // A missing params key means no parameters. viem sends eth_chainId that way.
+  params: z.array(z.unknown()).optional(),
 })
 
 const addressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/)
@@ -61,14 +62,15 @@ export class BundlerController {
     }
 
     const request = parsed.data
-    const refusal = await this.refusalOf(request.method, request.params)
+    const params = request.params ?? []
+    const refusal = await this.refusalOf(request.method, params)
     if (refusal) {
       response.status(400)
       return rpcError(request.id, refusal.code, refusal.message)
     }
 
     try {
-      const answer = await this.bundler.request(request.method, request.params)
+      const answer = await this.bundler.request(request.method, params)
       response.status(200)
       return { jsonrpc: '2.0', id: request.id, ...answer }
     } catch (error) {
