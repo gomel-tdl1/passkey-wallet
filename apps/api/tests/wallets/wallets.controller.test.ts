@@ -5,7 +5,7 @@ import { Hex, P256 } from 'ox'
 import request from 'supertest'
 import type { Address, Hex as HexString } from 'viem'
 import { afterEach, describe, expect, it } from 'vitest'
-import { configureApp } from '../../src/app.factory.ts'
+import { APP_OPTIONS, configureApp } from '../../src/app.factory.ts'
 import { AppModule } from '../../src/app.module.ts'
 import { ChainService } from '../../src/chain/chain.service.ts'
 import { CONFIG, type Config } from '../../src/config.ts'
@@ -61,7 +61,7 @@ async function start(chain = new FakeChain()) {
     .useValue(chain)
     .compile()
 
-  const app = moduleRef.createNestApplication<NestExpressApplication>()
+  const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS)
   configureApp(app)
   await app.init()
   apps.push(app)
