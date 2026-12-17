@@ -11,7 +11,7 @@ import type { UserOperation } from 'viem/account-abstraction'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BundlerUnreachableError, type JsonRpcResponse } from '../../src/bundler/bundler.service.ts'
 import { closeApps, startApp } from '../helpers/app.ts'
-import { FakeBundler, FakeChain } from '../helpers/fakes.ts'
+import { barrier, FakeBundler, FakeChain } from '../helpers/fakes.ts'
 import {
   executeCalldata,
   newPasskey,
@@ -109,13 +109,16 @@ describe('POST /transfers: accepted transfers', () => {
   })
 
   it('sends the same signed operation only once when two copies arrive at the same time', async () => {
-    const { server, bundler, passkey } = await start()
+    const { server, chain, bundler, passkey } = await start()
+    // Both copies pass every check before either saves, so the second one loses on the insert.
+    chain.gate = barrier(2)
     const operation = signedTransfer(passkey)
 
     const [a, b] = await Promise.all([post(server, operation), post(server, operation)])
 
     expect([a.status, b.status].sort()).toEqual([200, 202])
     expect(a.body.hash).toBe(b.body.hash)
+    expect(a.body.hash).toBe(getOperationHash(operation))
     expect(bundler.sentOperations()).toHaveLength(1)
   })
 
@@ -271,7 +274,9 @@ describe('POST /transfers: nonce and open transfers', () => {
   })
 
   it('lets exactly one of two different transfers through when they arrive at the same time', async () => {
-    const { server, bundler, passkey } = await start()
+    const { server, chain, bundler, passkey } = await start()
+    // Both transfers pass every check before either saves, so the second one loses on the insert.
+    chain.gate = barrier(2)
 
     const responses = await Promise.all([
       post(server, signedTransfer(passkey, { to: RECIPIENT })),

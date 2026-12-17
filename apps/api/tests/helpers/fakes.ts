@@ -3,9 +3,25 @@ import { BundlerService, type JsonRpcResponse } from '../../src/bundler/bundler.
 import { ChainService } from '../../src/chain/chain.service.ts'
 
 // Replaces the chain. Every answer can be changed by a test, and it can be made to fail.
+// Lets `parties` callers wait for each other: every call waits until all of them have arrived.
+export function barrier(parties: number): () => Promise<void> {
+  let arrived = 0
+  let release: () => void = () => {}
+  const open = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return async () => {
+    arrived += 1
+    if (arrived === parties) release()
+    await open
+  }
+}
+
 export class FakeChain extends ChainService {
   nonce = 0n
   nonceFails = false
+  // Runs inside getNonce before it answers, so a test can hold two requests at the same point.
+  gate: (() => Promise<void>) | undefined
   readonly predicted: Address
 
   constructor(predicted: Address) {
@@ -18,6 +34,7 @@ export class FakeChain extends ChainService {
   }
 
   async getNonce(_sender: Address): Promise<bigint> {
+    if (this.gate) await this.gate()
     if (this.nonceFails) throw new Error('RPC is down')
     return this.nonce
   }
