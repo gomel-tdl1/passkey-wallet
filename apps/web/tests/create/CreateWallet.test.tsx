@@ -1,17 +1,16 @@
 import { newPasskey } from '@passkey-wallet/shared/testing'
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, type Mock, vi } from 'vitest'
 import { App } from '../../src/App.tsx'
 import { createPasskey, isPasskeySupported } from '../../src/passkey/index.ts'
+import { stubFetch } from '../helpers/fetch.ts'
 import { jsonResponse } from '../helpers/responses.ts'
 
-vi.mock('../../src/passkey/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/passkey/index.ts')>()),
-  isPasskeySupported: vi.fn(() => true),
-  createPasskey: vi.fn(),
-  signChallenge: vi.fn(),
-}))
+vi.mock('../../src/passkey/index.ts', async (importOriginal) => {
+  const { withMockedPasskeys } = await import('../helpers/passkeyModule.ts')
+  return withMockedPasskeys(await importOriginal<typeof import('../../src/passkey/index.ts')>())
+})
 
 const ADDRESS = `0x${'ab'.repeat(20)}`
 const WARNING = 'A lost passkey means a lost wallet. There is no recovery.'
@@ -27,17 +26,16 @@ const SAVE_BODY = JSON.stringify({
   publicKeyY: PASSKEY.publicKeyY,
 })
 
-const fetchMock = vi.fn()
+let fetchMock: Mock<typeof fetch>
 
 beforeEach(() => {
   vi.mocked(isPasskeySupported).mockReturnValue(true)
   vi.mocked(createPasskey).mockResolvedValue(PASSKEY)
-  vi.stubGlobal('fetch', fetchMock)
+  fetchMock = stubFetch()
 })
 
 afterEach(() => {
   cleanup()
-  fetchMock.mockReset()
   vi.mocked(createPasskey).mockReset()
   vi.unstubAllGlobals()
 })

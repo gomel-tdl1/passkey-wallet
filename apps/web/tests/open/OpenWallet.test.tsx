@@ -2,24 +2,21 @@ import { newPasskey, signChallenge as signWithKey } from '@passkey-wallet/shared
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { Hex } from 'viem'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, type Mock, vi } from 'vitest'
 import { App } from '../../src/App.tsx'
 import { isPasskeySupported, signChallenge } from '../../src/passkey/index.ts'
+import { stubFetch } from '../helpers/fetch.ts'
 import { jsonResponse } from '../helpers/responses.ts'
 
-vi.mock('../../src/passkey/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/passkey/index.ts')>()),
-  isPasskeySupported: vi.fn(() => true),
-  createPasskey: vi.fn(),
-  signChallenge: vi.fn(),
-}))
+vi.mock('../../src/passkey/index.ts', async (importOriginal) => {
+  const { withMockedPasskeys } = await import('../helpers/passkeyModule.ts')
+  return withMockedPasskeys(await importOriginal<typeof import('../../src/passkey/index.ts')>())
+})
 
 const ADDRESS = `0x${'cd'.repeat(20)}`
 const PASSKEY_ID = 'passkey-1'
 const CHECK_FAILED_MESSAGE = 'We could not check this passkey. Try again.'
 const CHALLENGE_PATTERN = /^0x[0-9a-f]{64}$/
-
-const fetchMock = vi.fn()
 
 // The browser signs with the passkey the test holds, and reports the passkey ID it used.
 function signedBy(privateKey: Hex, id = PASSKEY_ID) {
@@ -36,14 +33,15 @@ function storedWallet(publicKey: { x: Hex; y: Hex }) {
   }
 }
 
+let fetchMock: Mock<typeof fetch>
+
 beforeEach(() => {
   vi.mocked(isPasskeySupported).mockReturnValue(true)
-  vi.stubGlobal('fetch', fetchMock)
+  fetchMock = stubFetch()
 })
 
 afterEach(() => {
   cleanup()
-  fetchMock.mockReset()
   vi.mocked(signChallenge).mockReset()
   vi.unstubAllGlobals()
 })

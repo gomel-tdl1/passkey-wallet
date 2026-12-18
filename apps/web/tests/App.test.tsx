@@ -3,12 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../src/App.tsx'
 import { isPasskeySupported } from '../src/passkey/index.ts'
 
-vi.mock('../src/passkey/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/passkey/index.ts')>()),
-  isPasskeySupported: vi.fn(() => true),
-  createPasskey: vi.fn(),
-  signChallenge: vi.fn(),
-}))
+vi.mock('../src/passkey/index.ts', async (importOriginal) => {
+  const { withMockedPasskeys } = await import('./helpers/passkeyModule.ts')
+  return withMockedPasskeys(await importOriginal<typeof import('../src/passkey/index.ts')>())
+})
 
 beforeEach(() => {
   vi.mocked(isPasskeySupported).mockReturnValue(true)

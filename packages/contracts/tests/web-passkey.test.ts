@@ -52,7 +52,7 @@ async function addVirtualPasskey(page: Page): Promise<void> {
 async function fakeApi(context: Context) {
   let stored: StoredWallet | undefined
 
-  async function handle(route: Route): Promise<void> {
+  async function answerApiRequest(route: Route): Promise<void> {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (request.method() === 'POST' && path === '/api/wallets') {
@@ -79,7 +79,7 @@ async function fakeApi(context: Context) {
     await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
   }
 
-  return { handle, saved: () => stored }
+  return { answerApiRequest, saved: () => stored }
 }
 
 test('a wallet created and opened in Chrome signs an operation that the local EntryPoint accepts', async () => {
@@ -94,7 +94,7 @@ test('a wallet created and opened in Chrome signs an operation that the local En
     const page = await browser.newPage()
     const api = await fakeApi(context)
     // Only the API's own paths. The app's source folder also has an api/ folder, which must load.
-    await page.route((url) => url.pathname.startsWith('/api/'), api.handle)
+    await page.route((url) => url.pathname.startsWith('/api/'), api.answerApiRequest)
     await addVirtualPasskey(page)
     await page.goto(app.url)
 
