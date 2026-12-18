@@ -89,7 +89,8 @@ test('a wallet created and opened in Chrome signs an operation that the local En
   try {
     const page = await browser.newPage()
     const api = await fakeApi(context)
-    await page.route('**/api/**', api.handle)
+    // Only the API's own paths. The app's source folder also has an api/ folder, which must load.
+    await page.route((url) => url.pathname.startsWith('/api/'), api.handle)
     await addVirtualPasskey(page)
     await page.goto(app.url)
 

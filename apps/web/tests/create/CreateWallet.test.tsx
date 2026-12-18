@@ -1,6 +1,6 @@
 import { newPasskey } from '@passkey-wallet/shared/testing'
 import { cleanup, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../src/App.tsx'
 import { createPasskey, isPasskeySupported } from '../../src/passkey/index.ts'
