@@ -6,16 +6,20 @@ import {
   ENTRY_POINT_ADDRESS,
   encodeInitData,
   encodeWebAuthnSignature,
-  encodeWebAuthnSignatureFields,
   entryPointAbi,
   FACTORY_ADDRESS,
   getOperationHash,
   P256_HALF_N,
   P256_N,
   type WebAuthnResult,
-  webAuthnSignatureFields,
 } from '@passkey-wallet/shared'
-import { newPasskey, signChallenge, TEST_GAS_AND_FEES } from '@passkey-wallet/shared/testing'
+import {
+  encodeWebAuthnSignatureFields,
+  newPasskey,
+  signChallenge,
+  TEST_GAS_AND_FEES,
+  webAuthnSignatureFields,
+} from '@passkey-wallet/shared/testing'
 import { type Address, parseEther } from 'viem'
 import { toPackedUserOperation, type UserOperation } from 'viem/account-abstraction'
 import { createWallet, expectFailedOp, freshAddress, setup, submit } from './helpers/setup.ts'

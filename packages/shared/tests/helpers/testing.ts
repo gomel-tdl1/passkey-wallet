@@ -2,6 +2,14 @@ import { P256, WebAuthnP256 } from 'ox'
 import { type Hex, pad, toHex } from 'viem'
 import type { WebAuthnResult } from '../../src/signature.ts'
 
+// Encoders that skip the checks of encodeWebAuthnSignature, so tests can build signatures the wallet
+// must refuse. The production entry point does not export them.
+export {
+  encodeWebAuthnSignatureFields,
+  WEBAUTHN_SIGNATURE_PARAMETERS,
+  webAuthnSignatureFields,
+} from '../../src/signature.ts'
+
 // Test helpers for every package, imported as '@passkey-wallet/shared/testing'. The app never uses
 // them: they create keys in memory, which the server must never hold.
 

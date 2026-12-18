@@ -3,19 +3,19 @@ import { test } from 'node:test'
 import {
   buildOperation,
   encodeWebAuthnSignature,
-  encodeWebAuthnSignatureFields,
   getOperationHash,
   P256_HALF_N,
   P256_N,
   verifyOperationSignature,
   type WebAuthnResult,
-  webAuthnSignatureFields,
 } from '@passkey-wallet/shared'
 import {
+  encodeWebAuthnSignatureFields,
   newPasskey,
   signChallenge,
   TEST_GAS_AND_FEES,
   type TestPasskey,
+  webAuthnSignatureFields,
 } from '@passkey-wallet/shared/testing'
 import { type Hex, parseEther } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
