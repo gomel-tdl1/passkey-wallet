@@ -1,6 +1,7 @@
 import { Base64, WebAuthnP256 } from 'ox'
 import { decodeAbiParameters, type Hex } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
+import { HEX_CHARS_PER_BYTE, HEX_PREFIX, HEX_RADIX } from './hex.ts'
 import { getOperationHash } from './operation.ts'
 import {
   encodeWebAuthnSignatureFields,
@@ -50,13 +51,17 @@ const FLAG_BACKUP_ELIGIBLE = 0x08
 const FLAG_BACKED_UP = 0x10
 
 function byteLength(hex: Hex): number {
-  return (hex.length - '0x'.length) / 2
+  return (hex.length - HEX_PREFIX.length) / HEX_CHARS_PER_BYTE
 }
 
 function byteAt(hex: Hex, index: number): number {
-  const start = '0x'.length + index * 2
-  return Number.parseInt(hex.slice(start, start + 2), 16)
+  const start = HEX_PREFIX.length + index * HEX_CHARS_PER_BYTE
+  return Number.parseInt(hex.slice(start, start + HEX_CHARS_PER_BYTE), HEX_RADIX)
 }
+
+// SEC 1 marks an uncompressed point (x and y both given) with the prefix byte 4. A passkey gives its
+// public key in that form.
+const UNCOMPRESSED_POINT_PREFIX = 4
 
 // The flags byte of the authenticator data. Undefined if the data is too short to have one.
 function flagsOf(authenticatorData: Hex): number | undefined {
@@ -127,8 +132,11 @@ export function verifyOperationSignature(
         challengeIndex: Number(signature.challengeIndex),
         typeIndex: Number(signature.typeIndex),
       },
-      // 4 marks an uncompressed key, which is the form a passkey gives.
-      publicKey: { prefix: 4, x: BigInt(publicKey.x), y: BigInt(publicKey.y) },
+      publicKey: {
+        prefix: UNCOMPRESSED_POINT_PREFIX,
+        x: BigInt(publicKey.x),
+        y: BigInt(publicKey.y),
+      },
       signature: { r: signature.r, s: signature.s },
       userVerification: 'required',
     })

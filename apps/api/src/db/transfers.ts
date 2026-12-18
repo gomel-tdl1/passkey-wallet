@@ -1,5 +1,5 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm'
-import type { Database } from './client.ts'
+import { AT_MOST_ONE_ROW, type Database } from './client.ts'
 import { type StoredOperation, type Transfer, transfers } from './schema.ts'
 
 export type PendingTransferInput = {
@@ -78,7 +78,11 @@ export async function insertPendingTransfer(
 }
 
 export async function findTransfer(db: Database, hash: string): Promise<Transfer | undefined> {
-  const [row] = await db.select().from(transfers).where(eq(transfers.hash, hash)).limit(1)
+  const [row] = await db
+    .select()
+    .from(transfers)
+    .where(eq(transfers.hash, hash))
+    .limit(AT_MOST_ONE_ROW)
   return row
 }
 
@@ -90,7 +94,7 @@ export async function findOpenTransfer(
     .select()
     .from(transfers)
     .where(allOf(ofSender(sender), eq(transfers.status, 'pending')))
-    .limit(1)
+    .limit(AT_MOST_ONE_ROW)
   return row
 }
 

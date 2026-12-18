@@ -1,4 +1,5 @@
 import { encodeAbiParameters, type Hex, pad, toHex } from 'viem'
+import { BYTES32_SIZE } from './hex.ts'
 
 // The order of the P256 curve (secp256r1).
 export const P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n
@@ -67,8 +68,8 @@ export function webAuthnSignatureFields(result: WebAuthnResult): WebAuthnSignatu
 // encodeWebAuthnSignature for a signature the wallet should accept.
 export function encodeWebAuthnSignatureFields(fields: WebAuthnSignatureFields): Hex {
   return encodeAbiParameters(WEBAUTHN_SIGNATURE_PARAMETERS, [
-    pad(toHex(fields.r), { size: 32 }),
-    pad(toHex(fields.s), { size: 32 }),
+    pad(toHex(fields.r), { size: BYTES32_SIZE }),
+    pad(toHex(fields.s), { size: BYTES32_SIZE }),
     fields.challengeIndex,
     fields.typeIndex,
     fields.authenticatorData,

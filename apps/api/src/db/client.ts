@@ -14,4 +14,7 @@ export function connectDatabase(url: string): NodePgDatabase<typeof schema> & { 
   return drizzle({ client: pool, schema })
 }
 
+// A lookup by a primary or unique key matches at most one row. The limit lets Postgres stop there.
+export const AT_MOST_ONE_ROW = 1
+
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url))
