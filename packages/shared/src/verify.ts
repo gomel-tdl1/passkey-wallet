@@ -1,45 +1,24 @@
 import { Base64, WebAuthnP256 } from 'ox'
-import { decodeAbiParameters, encodeAbiParameters, type Hex } from 'viem'
+import { decodeAbiParameters, type Hex } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
 import { getOperationHash } from './operation.ts'
-import { P256_HALF_N, P256_N } from './signature.ts'
+import {
+  encodeWebAuthnSignatureFields,
+  isP256Scalar,
+  P256_HALF_N,
+  WEBAUTHN_SIGNATURE_PARAMETERS,
+  type WebAuthnSignatureFields,
+} from './signature.ts'
 
-// The layout of the wallet's signature, as encodeWebAuthnSignature writes it.
-const SIGNATURE_PARAMETERS = [
-  { type: 'bytes32' },
-  { type: 'bytes32' },
-  { type: 'uint256' },
-  { type: 'uint256' },
-  { type: 'bytes' },
-  { type: 'string' },
-] as const
-
-export type DecodedWebAuthnSignature = {
-  r: bigint
-  s: bigint
-  challengeIndex: bigint
-  typeIndex: bigint
-  authenticatorData: Hex
-  clientDataJSON: string
-}
+export type DecodedWebAuthnSignature = WebAuthnSignatureFields
 
 // The inverse of encodeWebAuthnSignature. Returns undefined unless the bytes are exactly one
 // encoding, with no trailing or odd data. s is read as given, without the conversion to low s.
 export function decodeWebAuthnSignature(signature: Hex): DecodedWebAuthnSignature | undefined {
   try {
     const [r, s, challengeIndex, typeIndex, authenticatorData, clientDataJSON] =
-      decodeAbiParameters(SIGNATURE_PARAMETERS, signature)
-    const again = encodeAbiParameters(SIGNATURE_PARAMETERS, [
-      r,
-      s,
-      challengeIndex,
-      typeIndex,
-      authenticatorData,
-      clientDataJSON,
-    ])
-    if (again.toLowerCase() !== signature.toLowerCase()) return undefined
-
-    return {
+      decodeAbiParameters(WEBAUTHN_SIGNATURE_PARAMETERS, signature)
+    const decoded = {
       r: BigInt(r),
       s: BigInt(s),
       challengeIndex,
@@ -47,26 +26,59 @@ export function decodeWebAuthnSignature(signature: Hex): DecodedWebAuthnSignatur
       authenticatorData,
       clientDataJSON,
     }
+    const encodedAgain = encodeWebAuthnSignatureFields(decoded)
+    return encodedAgain.toLowerCase() === signature.toLowerCase() ? decoded : undefined
   } catch {
     return undefined
   }
 }
 
-// The field the wallet looks for at typeIndex: "type":"webauthn.get" is 21 bytes.
-const TYPE_FIELD = new TextEncoder().encode('"type":"webauthn.get"')
+const utf8 = new TextEncoder()
 
-// Authenticator data is at least 37 bytes: a 32-byte rpIdHash, the flags, and a 4-byte counter.
-const MIN_AUTHENTICATOR_DATA_BYTES = 37
+// The field the wallet looks for at typeIndex: "type":"webauthn.get" is 21 bytes.
+const TYPE_FIELD = utf8.encode('"type":"webauthn.get"')
+
+// Authenticator data starts with a 32-byte rpIdHash, then one byte of flags, then a 4-byte counter.
+const RP_ID_HASH_BYTES = 32
+const FLAGS_INDEX = RP_ID_HASH_BYTES
+const MIN_AUTHENTICATOR_DATA_BYTES = RP_ID_HASH_BYTES + 1 + 4
 const FLAG_USER_PRESENT = 0x01
 const FLAG_USER_VERIFIED = 0x04
 const FLAG_BACKUP_ELIGIBLE = 0x08
 const FLAG_BACKED_UP = 0x10
 
-// The flags are the byte after the 32-byte rpIdHash. Undefined if the data is too short.
+function byteLength(hex: Hex): number {
+  return (hex.length - '0x'.length) / 2
+}
+
+function byteAt(hex: Hex, index: number): number {
+  const start = '0x'.length + index * 2
+  return Number.parseInt(hex.slice(start, start + 2), 16)
+}
+
+// The flags byte of the authenticator data. Undefined if the data is too short to have one.
 function flagsOf(authenticatorData: Hex): number | undefined {
-  const bytes = (authenticatorData.length - 2) / 2
-  if (bytes < MIN_AUTHENTICATOR_DATA_BYTES) return undefined
-  return Number.parseInt(authenticatorData.slice(2 + 64, 2 + 66), 16)
+  if (byteLength(authenticatorData) < MIN_AUTHENTICATOR_DATA_BYTES) return undefined
+  return byteAt(authenticatorData, FLAGS_INDEX)
+}
+
+// The wallet requires user presence and user verification, and refuses "backed up" without
+// "backup eligible", which no real authenticator sends.
+function hasRequiredFlags(flags: number): boolean {
+  if ((flags & FLAG_USER_PRESENT) === 0) return false
+  if ((flags & FLAG_USER_VERIFIED) === 0) return false
+  const backedUpButNotEligible =
+    (flags & FLAG_BACKUP_ELIGIBLE) === 0 && (flags & FLAG_BACKED_UP) !== 0
+  return !backedUpButNotEligible
+}
+
+// The checks the wallet makes before the curve math: r and s in range, a low s, and the flags.
+// High s is refused, as the contract refuses it.
+function passesWalletPrechecks(signature: DecodedWebAuthnSignature): boolean {
+  const { r, s, authenticatorData } = signature
+  if (!isP256Scalar(r) || !isP256Scalar(s) || s > P256_HALF_N) return false
+  const flags = flagsOf(authenticatorData)
+  return flags !== undefined && hasRequiredFlags(flags)
 }
 
 // True when the bytes at index equal the expected bytes, as the wallet compares them.
@@ -79,22 +91,16 @@ function bytesAtEqual(bytes: Uint8Array, index: bigint, expected: Uint8Array): b
 
 // The wallet reads the challenge and the type at the indexes that the signature gives.
 function indexesPointAtChallengeAndType(
-  clientDataJSON: string,
-  challengeIndex: bigint,
-  typeIndex: bigint,
+  signature: DecodedWebAuthnSignature,
   challenge: Hex,
 ): boolean {
-  const bytes = new TextEncoder().encode(clientDataJSON)
+  const bytes = utf8.encode(signature.clientDataJSON)
   const encodedChallenge = Base64.fromHex(challenge, { pad: false, url: true })
-  const expectedChallenge = new TextEncoder().encode(`"challenge":"${encodedChallenge}"`)
+  const expectedChallenge = utf8.encode(`"challenge":"${encodedChallenge}"`)
   return (
-    bytesAtEqual(bytes, typeIndex, TYPE_FIELD) &&
-    bytesAtEqual(bytes, challengeIndex, expectedChallenge)
+    bytesAtEqual(bytes, signature.typeIndex, TYPE_FIELD) &&
+    bytesAtEqual(bytes, signature.challengeIndex, expectedChallenge)
   )
-}
-
-function isScalar(value: bigint): boolean {
-  return value > 0n && value < P256_N
 }
 
 // True only when the wallet contract would accept the signature for this operation and key.
@@ -105,36 +111,23 @@ export function verifyOperationSignature(
   publicKey: { x: Hex; y: Hex },
 ): boolean {
   try {
-    const decoded = decodeWebAuthnSignature(operation.signature)
-    if (!decoded) return false
-    const { r, s, challengeIndex, typeIndex, authenticatorData, clientDataJSON } = decoded
-
-    if (!isScalar(r) || !isScalar(s)) return false
-    // High s is refused, as the contract refuses it.
-    if (s > P256_HALF_N) return false
-
-    const flags = flagsOf(authenticatorData)
-    if (flags === undefined) return false
-    if ((flags & FLAG_USER_PRESENT) === 0) return false
-    if ((flags & FLAG_USER_VERIFIED) === 0) return false
-    if ((flags & FLAG_BACKUP_ELIGIBLE) === 0 && (flags & FLAG_BACKED_UP) !== 0) return false
+    const signature = decodeWebAuthnSignature(operation.signature)
+    if (!signature || !passesWalletPrechecks(signature)) return false
 
     const challenge = getOperationHash(operation)
-    if (!indexesPointAtChallengeAndType(clientDataJSON, challengeIndex, typeIndex, challenge)) {
-      return false
-    }
+    if (!indexesPointAtChallengeAndType(signature, challenge)) return false
 
     return WebAuthnP256.verify({
       challenge,
       metadata: {
-        authenticatorData,
-        clientDataJSON,
-        challengeIndex: Number(challengeIndex),
-        typeIndex: Number(typeIndex),
+        authenticatorData: signature.authenticatorData,
+        clientDataJSON: signature.clientDataJSON,
+        challengeIndex: Number(signature.challengeIndex),
+        typeIndex: Number(signature.typeIndex),
       },
       // 4 marks an uncompressed key, which is the form a passkey gives.
       publicKey: { prefix: 4, x: BigInt(publicKey.x), y: BigInt(publicKey.y) },
-      signature: { r, s },
+      signature: { r: signature.r, s: signature.s },
       userVerification: 'required',
     })
   } catch {
