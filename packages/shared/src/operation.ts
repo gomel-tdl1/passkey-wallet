@@ -37,10 +37,12 @@ const CALL_LIST = [
   },
 ] as const
 
-// One plain ETH transfer, as the single call of a batch.
-export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
+export type Call = { to: Address; value: bigint; data?: Hex }
+
+// The wallet's execute() call data for a batch of calls. A call without data sends only ETH.
+export function encodeExecute(calls: Call[]): Hex {
   const executionData = encodeAbiParameters(CALL_LIST, [
-    [{ to: call.to, value: call.value, data: '0x' }],
+    calls.map((call) => ({ to: call.to, value: call.value, data: call.data ?? '0x' })),
   ])
 
   return encodeFunctionData({
@@ -48,6 +50,11 @@ export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
     functionName: 'execute',
     args: [BATCH_MODE, executionData],
   })
+}
+
+// One plain ETH transfer, as the single call of a batch.
+export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
+  return encodeExecute([call])
 }
 
 // The inverse of encodeTransfer. Returns undefined unless the call data is exactly one plain ETH
