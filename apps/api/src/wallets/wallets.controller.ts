@@ -10,11 +10,10 @@ import {
   Res,
 } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
+import type { StatusSetter } from '../common/http.ts'
+import { perMinute, WALLET_CREATIONS_PER_MINUTE } from '../common/rate-limits.ts'
 import { type CreateWalletInput, createWalletSchema, passkeyIdSchema } from './wallets.schemas.ts'
 import { WalletsService } from './wallets.service.ts'
-
-// The part of the Express response that the controller uses to choose 201 or 200.
-type StatusSetter = { status(code: number): unknown }
 
 @Controller('wallets')
 export class WalletsController {
@@ -25,7 +24,7 @@ export class WalletsController {
   }
 
   @Post()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle(perMinute(WALLET_CREATIONS_PER_MINUTE))
   async create(
     @Body({ schema: createWalletSchema }) body: CreateWalletInput,
     @Res({ passthrough: true }) response: StatusSetter,

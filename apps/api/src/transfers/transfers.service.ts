@@ -22,7 +22,8 @@ import {
   BundlerUnreachableError,
   type JsonRpcResponse,
 } from '../bundler/bundler.service.ts'
-import { ChainService } from '../chain/chain.service.ts'
+import { ChainService, readChain } from '../chain/chain.service.ts'
+import { bytes32Schema } from '../common/hex.schemas.ts'
 import type { Database } from '../db/client.ts'
 import { DATABASE } from '../db/database.token.ts'
 import { isUniqueViolation } from '../db/errors.ts'
@@ -64,7 +65,7 @@ export type SendResult = { httpStatus: 200 | 202 | 422; body: TransferView }
 const receiptSchema = z.object({
   userOpHash: z.string(),
   success: z.boolean(),
-  receipt: z.object({ transactionHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }),
+  receipt: z.object({ transactionHash: bytes32Schema }),
 })
 
 type Receipt = { success: boolean; transactionHash: string }
@@ -357,11 +358,7 @@ export class TransfersService {
   }
 
   private async nonceOf(sender: Address): Promise<bigint> {
-    try {
-      return await this.chain.getNonce(sender)
-    } catch {
-      throw new ServiceUnavailableException('The chain could not be reached, try again later')
-    }
+    return readChain(() => this.chain.getNonce(sender))
   }
 
   private async reread(executor: Database, transfer: Transfer): Promise<Transfer> {

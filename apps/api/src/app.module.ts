@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { BundlerController } from './bundler/bundler.controller.ts'
 import { BundlerService, HttpBundlerService } from './bundler/bundler.service.ts'
 import { ChainService, ViemChainService } from './chain/chain.service.ts'
+import { DEFAULT_RATE_LIMIT } from './common/rate-limits.ts'
 import { CONFIG, type Config, loadConfig } from './config.ts'
 import { connectDatabase } from './db/client.ts'
 import { DATABASE } from './db/database.token.ts'
@@ -14,8 +15,8 @@ import { WalletsService } from './wallets/wallets.service.ts'
 
 @Module({
   imports: [
-    // Every route allows 60 requests a minute per IP. Wallet creation allows 10 (see the controller).
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
+    // Routes with a stricter limit set it with @Throttle (see common/rate-limits.ts).
+    ThrottlerModule.forRoot([DEFAULT_RATE_LIMIT]),
   ],
   controllers: [WalletsController, BundlerController, TransfersController],
   providers: [

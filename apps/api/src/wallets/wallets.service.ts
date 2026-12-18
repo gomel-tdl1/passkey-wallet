@@ -1,7 +1,7 @@
-import { ConflictException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
+import { ConflictException, Inject, Injectable } from '@nestjs/common'
 import { encodeInitData } from '@passkey-wallet/shared'
 import type { Address, Hex } from 'viem'
-import { ChainService } from '../chain/chain.service.ts'
+import { ChainService, readChain } from '../chain/chain.service.ts'
 import type { Database } from '../db/client.ts'
 import { DATABASE } from '../db/database.token.ts'
 import { isUniqueViolation } from '../db/errors.ts'
@@ -78,10 +78,6 @@ export class WalletsService {
 
   private async predictAddress(input: CreateWalletInput): Promise<Address> {
     const initData: Hex = encodeInitData(input.publicKeyX as Hex, input.publicKeyY as Hex)
-    try {
-      return await this.chain.predictAddress(initData)
-    } catch {
-      throw new ServiceUnavailableException('The chain could not be reached, try again later')
-    }
+    return readChain(() => this.chain.predictAddress(initData))
   }
 }

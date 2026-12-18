@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import {
   accountFactoryAbi,
   chain,
@@ -8,6 +8,21 @@ import {
 } from '@passkey-wallet/shared'
 import { type Address, createPublicClient, type Hex, http, type PublicClient } from 'viem'
 import { CONFIG, type Config } from '../config.ts'
+
+// A slow RPC must not hold a request for long: 5 seconds per try, one retry, then 503.
+const RPC_TIMEOUT_MS = 5_000
+const RPC_RETRY_COUNT = 1
+
+const CHAIN_UNAVAILABLE_MESSAGE = 'The chain could not be reached, try again later'
+
+// Runs one chain read for a request. Any failure becomes 503, so the visitor can try again later.
+export async function readChain<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read()
+  } catch {
+    throw new ServiceUnavailableException(CHAIN_UNAVAILABLE_MESSAGE)
+  }
+}
 
 // Asks the chain for a wallet address. Only reads; this service holds no keys.
 export abstract class ChainService {
@@ -23,8 +38,10 @@ export class ViemChainService extends ChainService {
 
   constructor(@Inject(CONFIG) config: Config) {
     super()
-    // A slow RPC must not hold a request for long: 5 seconds per try, one retry, then 503.
-    const transport = http(config.sepoliaRpcUrl, { timeout: 5_000, retryCount: 1 })
+    const transport = http(config.sepoliaRpcUrl, {
+      timeout: RPC_TIMEOUT_MS,
+      retryCount: RPC_RETRY_COUNT,
+    })
     this.client = createPublicClient({ chain, transport })
   }
 

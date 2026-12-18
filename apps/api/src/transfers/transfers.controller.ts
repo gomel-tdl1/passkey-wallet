@@ -1,14 +1,13 @@
 import { Body, Controller, Get, Inject, Param, Post, Res } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
+import type { StatusSetter } from '../common/http.ts'
+import { perMinute, TRANSFERS_PER_MINUTE } from '../common/rate-limits.ts'
 import {
   type SendTransferInput,
   sendTransferSchema,
   transferHashSchema,
 } from './transfers.schemas.ts'
 import { TransfersService } from './transfers.service.ts'
-
-// The part of the Express response that the controller uses to choose the status code.
-type StatusSetter = { status(code: number): unknown }
 
 @Controller('transfers')
 export class TransfersController {
@@ -20,7 +19,7 @@ export class TransfersController {
 
   // 202 when the bundler took it, 200 for a transfer that was already sent, 422 when it refused.
   @Post()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle(perMinute(TRANSFERS_PER_MINUTE))
   async send(
     @Body({ schema: sendTransferSchema }) body: SendTransferInput,
     @Res({ passthrough: true }) response: StatusSetter,
