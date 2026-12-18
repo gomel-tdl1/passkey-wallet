@@ -23,7 +23,7 @@ const fetchMock = vi.fn()
 
 // The browser signs with the passkey the test holds, and reports the passkey ID it used.
 function signedBy(privateKey: Hex, id = PASSKEY_ID) {
-  return async (challenge: Hex) => ({ id, result: signWithKey(privateKey, challenge) })
+  return async (challenge: Hex) => ({ passkeyId: id, result: signWithKey(privateKey, challenge) })
 }
 
 // The API's answer for the stored passkey, with the public key a passkey gave when it was created.
@@ -139,9 +139,9 @@ it('asks for a new random challenge each time the visitor opens the wallet', asy
 
 it('does not open the wallet when the valid signature is over a different challenge', async () => {
   const stored = newPasskey()
-  const otherChallenge = `0x${'2a'.repeat(32)}`
+  const otherChallenge: Hex = `0x${'2a'.repeat(32)}`
   vi.mocked(signChallenge).mockResolvedValue({
-    id: PASSKEY_ID,
+    passkeyId: PASSKEY_ID,
     result: signWithKey(stored.privateKey, otherChallenge),
   })
   fetchMock.mockResolvedValueOnce(jsonResponse(200, storedWallet(stored)))

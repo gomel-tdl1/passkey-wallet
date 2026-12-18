@@ -1,5 +1,6 @@
+import type { WalletRecord } from '@passkey-wallet/shared'
 import type { UseMutationResult } from '@tanstack/react-query'
-import { ApiError, type NewWallet, type WalletRecord } from '../api/wallets.ts'
+import { ApiError, type NewWallet } from '../api/wallets.ts'
 import { Alert } from '../ui/Alert.tsx'
 import { Button } from '../ui/Button.tsx'
 

@@ -1,3 +1,4 @@
+import type { WalletRecord } from '@passkey-wallet/shared'
 import {
   decodeWebAuthnSignature,
   encodeWebAuthnSignature,
@@ -5,7 +6,7 @@ import {
   type WebAuthnResult,
 } from '@passkey-wallet/shared'
 import { type Hex, toHex } from 'viem'
-import { ApiError, findWallet, type WalletRecord } from '../api/wallets.ts'
+import { ApiError, findWallet } from '../api/wallets.ts'
 import { signChallenge } from '../passkey/index.ts'
 import { randomBytes } from '../passkey/random.ts'
 
@@ -31,11 +32,11 @@ function signedByStoredKey(challenge: Hex, result: WebAuthnResult, wallet: Walle
 // what to show for those.
 export async function openWallet(): Promise<OpenOutcome> {
   const challenge = toHex(randomBytes(CHALLENGE_BYTES))
-  const { id, result } = await signChallenge(challenge)
+  const { passkeyId, result } = await signChallenge(challenge)
 
   let wallet: WalletRecord
   try {
-    wallet = await findWallet(id)
+    wallet = await findWallet(passkeyId)
   } catch (error) {
     if (error instanceof ApiError && error.status === NOT_FOUND) {
       return { opened: false, reason: 'no-wallet' }

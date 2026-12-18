@@ -7,7 +7,7 @@ import { WebAuthnP256 } from 'ox'
 import type { Hex } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
 
-export type SignedChallenge = { id: string; result: WebAuthnResult }
+export type SignedChallenge = { passkeyId: string; result: WebAuthnResult }
 
 // Asks the passkey to sign the challenge. Without a credential ID, the browser offers the discoverable
 // passkeys of this site, which is how "Open my wallet" finds the visitor's wallet.
@@ -22,7 +22,7 @@ export async function signChallenge(
     userVerification: 'required',
   })
   return {
-    id: response.id,
+    passkeyId: response.id,
     result: { metadata: response.metadata, signature: response.signature },
   }
 }

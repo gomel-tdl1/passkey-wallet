@@ -11,3 +11,4 @@ export {
   type WebAuthnResult,
 } from './signature.ts'
 export * from './verify.ts'
+export * from './wallet.ts'

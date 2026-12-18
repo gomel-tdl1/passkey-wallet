@@ -1,4 +1,4 @@
-import type { WalletRecord } from '../api/wallets.ts'
+import type { WalletRecord } from '@passkey-wallet/shared'
 
 // The wallet's address. Funding and sending come in a later task.
 export function WalletView({ wallet }: { wallet: WalletRecord }) {

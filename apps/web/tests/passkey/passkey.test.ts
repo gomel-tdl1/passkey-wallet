@@ -80,7 +80,7 @@ describe('createPasskey', () => {
     const passkey = await createPasskey()
 
     expect(passkey).toEqual({
-      id: 'credential-id',
+      passkeyId: 'credential-id',
       publicKeyX: pad(toHex(x), { size: 32 }),
       publicKeyY: pad(toHex(y), { size: 32 }),
     })

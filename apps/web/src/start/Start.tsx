@@ -1,6 +1,6 @@
+import type { WalletRecord } from '@passkey-wallet/shared'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { WalletRecord } from '../api/wallets.ts'
 import { type OpenOutcome, openWallet } from '../open/openWallet.ts'
 import { isPasskeyCancelled } from '../passkey/index.ts'
 import { Alert } from '../ui/Alert.tsx'

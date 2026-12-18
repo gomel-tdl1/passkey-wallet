@@ -19,10 +19,10 @@ const WARNING = 'A lost passkey means a lost wallet. There is no recovery.'
 const RETRY_WAIT_MS = 5_000
 
 const key = newPasskey()
-const PASSKEY = { id: 'passkey-1', publicKeyX: key.x, publicKeyY: key.y }
+const PASSKEY = { passkeyId: 'passkey-1', publicKeyX: key.x, publicKeyY: key.y }
 const SAVED_WALLET = { ...PASSKEY, address: ADDRESS }
 const SAVE_BODY = JSON.stringify({
-  passkeyId: PASSKEY.id,
+  passkeyId: PASSKEY.passkeyId,
   publicKeyX: PASSKEY.publicKeyX,
   publicKeyY: PASSKEY.publicKeyY,
 })

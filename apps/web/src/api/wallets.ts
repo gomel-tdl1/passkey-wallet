@@ -1,11 +1,4 @@
-import type { Hex } from 'viem'
-
-export type WalletRecord = {
-  passkeyId: string
-  publicKeyX: Hex
-  publicKeyY: Hex
-  address: string
-}
+import type { WalletRecord } from '@passkey-wallet/shared'
 
 export type NewWallet = Pick<WalletRecord, 'passkeyId' | 'publicKeyX' | 'publicKeyY'>
 

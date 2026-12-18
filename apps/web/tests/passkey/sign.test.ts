@@ -56,9 +56,9 @@ describe('signChallenge', () => {
       signedResponseOf(key.privateKey, CHALLENGE) as never,
     )
 
-    const { id, result } = await signChallenge(CHALLENGE)
+    const { passkeyId, result } = await signChallenge(CHALLENGE)
 
-    expect(id).toBe(CREDENTIAL_ID)
+    expect(passkeyId).toBe(CREDENTIAL_ID)
     expect(result.signature.r).toBeTypeOf('bigint')
     expect(result.metadata.clientDataJSON).toContain('"challenge"')
   })

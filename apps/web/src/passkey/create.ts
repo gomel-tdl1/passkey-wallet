@@ -10,7 +10,7 @@ const COORDINATE_BYTES = 32
 // The name the device shows in its prompt. It identifies nobody.
 const PASSKEY_NAME = 'Passkey wallet'
 
-export type NewPasskey = { id: string; publicKeyX: Hex; publicKeyY: Hex }
+export type NewPasskey = { passkeyId: string; publicKeyX: Hex; publicKeyY: Hex }
 
 // Creates a discoverable passkey that requires user verification. The browser's prompt is Face ID,
 // Touch ID or a PIN. Only the public key leaves this page.
@@ -28,7 +28,7 @@ export async function createPasskey(): Promise<NewPasskey> {
   })
 
   return {
-    id: credential.id,
+    passkeyId: credential.id,
     publicKeyX: pad(toHex(credential.publicKey.x), { size: COORDINATE_BYTES }),
     publicKeyY: pad(toHex(credential.publicKey.y), { size: COORDINATE_BYTES }),
   }

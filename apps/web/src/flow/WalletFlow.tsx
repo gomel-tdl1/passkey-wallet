@@ -1,5 +1,5 @@
+import type { WalletRecord } from '@passkey-wallet/shared'
 import { useState } from 'react'
-import type { WalletRecord } from '../api/wallets.ts'
 import { CreateWallet } from '../create/CreateWallet.tsx'
 import { isPasskeySupported } from '../passkey/index.ts'
 import { Start } from '../start/Start.tsx'
