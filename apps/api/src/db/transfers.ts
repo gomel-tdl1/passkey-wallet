@@ -12,18 +12,26 @@ export type PendingTransferInput = {
 type NewTransfer = typeof transfers.$inferInsert
 type TransferChanges = Partial<NewTransfer>
 
+// Drizzle types and() as SQL | undefined, because and() with no conditions gives undefined, and a
+// missing WHERE would match every row. This always gets at least one condition, so it is never empty.
+function allOf(first: SQL, ...rest: SQL[]): SQL {
+  const condition = and(first, ...rest)
+  if (!condition) throw new Error('A transfer condition must not be empty')
+  return condition
+}
+
 // Addresses are stored in lower case, so the same wallet always matches.
 function ofSender(sender: string): SQL {
   return eq(transfers.sender, sender.toLowerCase())
 }
 
-function pendingWithHash(hash: string): SQL | undefined {
-  return and(eq(transfers.hash, hash), eq(transfers.status, 'pending'))
+function pendingWithHash(hash: string): SQL {
+  return allOf(eq(transfers.hash, hash), eq(transfers.status, 'pending'))
 }
 
 // A transfer that failed before any receipt was seen. A late receipt may still change it.
-function failedWithoutReceipt(...conditions: SQL[]): SQL | undefined {
-  return and(...conditions, eq(transfers.status, 'failed'), isNull(transfers.transactionHash))
+function failedWithoutReceipt(...conditions: SQL[]): SQL {
+  return allOf(eq(transfers.status, 'failed'), isNull(transfers.transactionHash), ...conditions)
 }
 
 async function insertTransfer(
@@ -46,10 +54,10 @@ async function insertTransfer(
 }
 
 // Changes only the rows that match. Undefined when none matched, so a final status is never
-// overwritten by mistake.
+// overwritten by mistake. The condition is required, so no call can change every row.
 async function updateTransfer(
   db: Database,
-  where: SQL | undefined,
+  where: SQL,
   changes: TransferChanges,
 ): Promise<Transfer | undefined> {
   const [row] = await db
@@ -81,7 +89,7 @@ export async function findOpenTransfer(
   const [row] = await db
     .select()
     .from(transfers)
-    .where(and(ofSender(sender), eq(transfers.status, 'pending')))
+    .where(allOf(ofSender(sender), eq(transfers.status, 'pending')))
     .limit(1)
   return row
 }
