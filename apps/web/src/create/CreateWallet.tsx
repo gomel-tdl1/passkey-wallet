@@ -1,6 +1,6 @@
-import type { WalletRecord } from '@passkey-wallet/shared'
+import type { NewWallet, WalletRecord } from '@passkey-wallet/shared'
 import { useState } from 'react'
-import { createPasskey, isPasskeyCancelled, type NewPasskey } from '../passkey/index.ts'
+import { createPasskey, isPasskeyCancelled } from '../passkey/index.ts'
 import { SaveStatus } from './SaveStatus.tsx'
 import { useSaveWallet } from './useSaveWallet.ts'
 import { WarningStep } from './WarningStep.tsx'
@@ -12,7 +12,7 @@ type Props = { onSaved: (wallet: WalletRecord) => void; onCancel: () => void }
 // Creates a passkey after the warning, then saves its public key. "Try again" resends the same
 // passkey, never a new one.
 export function CreateWallet({ onSaved, onCancel }: Props) {
-  const [passkey, setPasskey] = useState<NewPasskey>()
+  const [passkey, setPasskey] = useState<NewWallet>()
   const [prompting, setPrompting] = useState(false)
   const [promptError, setPromptError] = useState<string>()
   const save = useSaveWallet(onSaved)

@@ -1,6 +1,4 @@
-import { parseWalletRecord, type WalletRecord } from '@passkey-wallet/shared'
-
-export type NewWallet = Pick<WalletRecord, 'passkeyId' | 'publicKeyX' | 'publicKeyY'>
+import { type NewWallet, parseWalletRecord, type WalletRecord } from '@passkey-wallet/shared'
 
 // The server answered, but not with a wallet the page can use.
 export class UnexpectedResponseError extends Error {

@@ -1,6 +1,6 @@
-import type { WalletRecord } from '@passkey-wallet/shared'
+import type { NewWallet, WalletRecord } from '@passkey-wallet/shared'
 import { useMutation } from '@tanstack/react-query'
-import { isTransientSaveError, type NewWallet, saveWallet } from '../api/wallets.ts'
+import { isTransientSaveError, saveWallet } from '../api/wallets.ts'
 
 // The first try and three retries. Each retry waits twice as long as the one before: 200, 400, 800 ms.
 const SAVE_RETRIES = 3

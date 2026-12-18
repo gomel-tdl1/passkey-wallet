@@ -9,6 +9,10 @@ export type WalletRecord = {
   address: Address
 }
 
+// What the page sends to save a wallet: the passkey's ID and public key. The address is the server's to
+// calculate.
+export type NewWallet = Pick<WalletRecord, 'passkeyId' | 'publicKeyX' | 'publicKeyY'>
+
 // Checks an answer from the server before it is used. Returns undefined when any field is malformed,
 // so that the page never opens a wallet from a bad answer.
 export function parseWalletRecord(value: unknown): WalletRecord | undefined {
