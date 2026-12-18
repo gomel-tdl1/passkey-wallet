@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import type { Database } from './client.ts'
+import { AT_MOST_ONE_ROW, type Database } from './client.ts'
 import { type Wallet, wallets } from './schema.ts'
 
 export type WalletInput = {
@@ -35,7 +35,11 @@ export async function saveWallet(
 }
 
 export async function findWallet(db: Database, passkeyId: string): Promise<Wallet | undefined> {
-  const [row] = await db.select().from(wallets).where(eq(wallets.passkeyId, passkeyId)).limit(1)
+  const [row] = await db
+    .select()
+    .from(wallets)
+    .where(eq(wallets.passkeyId, passkeyId))
+    .limit(AT_MOST_ONE_ROW)
   return row
 }
 
@@ -48,6 +52,6 @@ export async function findWalletByAddress(
     .select()
     .from(wallets)
     .where(eq(wallets.address, address.toLowerCase()))
-    .limit(1)
+    .limit(AT_MOST_ONE_ROW)
   return row
 }

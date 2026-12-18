@@ -27,6 +27,10 @@ const envelopeSchema = z.strictObject({
 
 const operationSenderSchema = z.object({ sender: addressSchema })
 
+// eth_estimateUserOperationGas takes [userOperation, entryPoint]. A third parameter would be state
+// overrides, which the page never needs.
+const ESTIMATE_PARAM_COUNT = 2
+
 type Refusal = { code: number; message: string }
 
 function rpcError(id: number | string | null, code: number, message: string) {
@@ -94,7 +98,7 @@ export class BundlerController {
 
   // Exactly [userOperation, entryPoint]: our EntryPoint, and a sender that is one of our wallets.
   private async estimateRefusal(params: unknown[]): Promise<Refusal | undefined> {
-    if (params.length !== 2) {
+    if (params.length !== ESTIMATE_PARAM_COUNT) {
       return invalidParams('The call takes the operation and the EntryPoint, and nothing else')
     }
     const [operation, entryPoint] = params

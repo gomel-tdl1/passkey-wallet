@@ -17,7 +17,7 @@ export type Receipt = { success: boolean; transactionHash: string }
 export type ReceiptAnswer =
   { kind: 'receipt'; receipt: Receipt } | { kind: 'none' } | { kind: 'unclear' }
 
-export const NO_RECEIPT: ReceiptAnswer = { kind: 'none' }
+const NO_RECEIPT: ReceiptAnswer = { kind: 'none' }
 export const UNCLEAR_RECEIPT: ReceiptAnswer = { kind: 'unclear' }
 
 // Reads the bundler's answer to eth_getUserOperationReceipt for the operation with this hash.

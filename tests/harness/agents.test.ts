@@ -86,6 +86,16 @@ test.each(['orchestrator', 'editor', 'spec-reviewer', 'code-reviewer'])(
   },
 )
 
+test.each(['editor', 'code-reviewer'])(
+  '%s applies the code quality rules from CLAUDE.md',
+  (agent) => {
+    const claude = readFileSync(resolve(claudeFolder, '../CLAUDE.md'), 'utf8')
+
+    expect(claude).toContain('\n## Code quality\n')
+    expect(readAgent(agent).instructions).toContain('`## Code quality`')
+  },
+)
+
 test('env files are blocked', () => {
   const settings = JSON.parse(readFileSync(resolve(claudeFolder, 'settings.json'), 'utf8'))
 

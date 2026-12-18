@@ -1,9 +1,10 @@
-import { encodeWebAuthnSignatureFields, webAuthnSignatureFields } from '@passkey-wallet/shared'
 import {
+  encodeWebAuthnSignatureFields,
   newPasskey,
   signChallenge,
   USER_PRESENT_AND_VERIFIED,
   USER_PRESENT_ONLY,
+  webAuthnSignatureFields,
 } from '@passkey-wallet/shared/testing'
 import type { Hex } from 'viem'
 

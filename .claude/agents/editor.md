@@ -17,8 +17,11 @@ You implement exactly one task from a brief. Read `CLAUDE.md` first.
    must not change later. Commit only the tests: `test: ...`.
 3. **Green.** Write the least code that makes the tests pass. Do not change the tests. Commit:
    `feat: ...` or `fix: ...`.
-4. **Refactor.** Clean up names and duplication while the tests stay green. Run `pnpm format`.
-   Commit any change: `refactor: ...`.
+4. **Refactor.** Apply the `## Code quality` rules in `CLAUDE.md` to the code and tests you
+   wrote: split functions that do several jobs, reuse existing helpers instead of copying them,
+   name every number, rename unclear names, and delete comments that say what instead of why.
+   The tests stay green and keep their names and assertions. Run `pnpm format`. Commit any
+   change: `refactor: ...`.
 5. **Check.** Run `pnpm check`. Every part must pass. Then run `git status`: it must show nothing
    to commit, so that what you push is what you checked.
 6. **Pull request.** Run `git push -u origin task/NNN-T-name` and open a pull request into the spec branch. Never

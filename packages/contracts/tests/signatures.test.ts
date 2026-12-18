@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { encodeExecute, WEBAUTHN_SIGNATURE_PARAMETERS } from '@passkey-wallet/shared'
+import { encodeExecute } from '@passkey-wallet/shared'
+import { WEBAUTHN_SIGNATURE_PARAMETERS } from '@passkey-wallet/shared/testing'
 import { type Address, decodeAbiParameters, parseEther } from 'viem'
 import { createPasskey } from './helpers/passkey.ts'
 import {

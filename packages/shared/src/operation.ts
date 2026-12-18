@@ -10,12 +10,13 @@ import {
 import { getUserOperationHash, type UserOperation } from 'viem/account-abstraction'
 import { accountFactoryAbi, passkeyWalletAbi } from './abis.ts'
 import { CHAIN_ID, ENTRY_POINT_ADDRESS, FACTORY_ADDRESS } from './chain.ts'
+import { BYTES32_SIZE } from './hex.ts'
 
 // The sponsor step is for a later paymaster. It stays off until that spec turns it on.
 export const SPONSORSHIP_ENABLED = false
 
 // ERC-7579 batch mode: call type 0x01 in the first byte, the rest zero.
-const BATCH_MODE = pad('0x01', { dir: 'right', size: 32 })
+const BATCH_MODE = pad('0x01', { dir: 'right', size: BYTES32_SIZE })
 
 export function encodeInitData(x: Hex, y: Hex): Hex {
   return encodeFunctionData({
@@ -65,7 +66,8 @@ export function decodeTransfer(callData: Hex): { to: Address; value: bigint } | 
     const decoded = decodeFunctionData({ abi: passkeyWalletAbi, data: callData })
     if (decoded.functionName !== 'execute') return undefined
 
-    const [calls] = decodeAbiParameters(CALL_LIST, decoded.args[1])
+    const [, executionData] = decoded.args
+    const [calls] = decodeAbiParameters(CALL_LIST, executionData)
     const [call] = calls
     if (calls.length !== 1 || !call) return undefined
     const transfer = { to: call.to, value: call.value }

@@ -13,6 +13,10 @@ import { CONFIG, type Config } from '../config.ts'
 const RPC_TIMEOUT_MS = 5_000
 const RPC_RETRY_COUNT = 1
 
+// ERC-4337 nonces have a 192-bit key and a sequence. The app uses only key 0, so its operations run
+// one after another.
+const NONCE_KEY = 0n
+
 const CHAIN_UNAVAILABLE_MESSAGE = 'The chain could not be reached, try again later'
 
 // Runs one chain read for a request. Any failure becomes 503, so the visitor can try again later.
@@ -59,7 +63,7 @@ export class ViemChainService extends ChainService {
       address: ENTRY_POINT_ADDRESS,
       abi: entryPointAbi,
       functionName: 'getNonce',
-      args: [sender, 0n],
+      args: [sender, NONCE_KEY],
     })
   }
 }

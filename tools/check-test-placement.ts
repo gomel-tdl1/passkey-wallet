@@ -15,8 +15,11 @@ function listProjectFiles(): string[] {
     .filter((file) => file !== '' && existsSync(file))
 }
 
+// A non-zero exit code makes pnpm check fail.
+const FAILURE_EXIT_CODE = 1
+
 if (import.meta.main) {
   const misplaced = findMisplacedTests(listProjectFiles())
   for (const file of misplaced) console.error(`Test outside a tests/ folder: ${file}`)
-  if (misplaced.length > 0) process.exitCode = 1
+  if (misplaced.length > 0) process.exitCode = FAILURE_EXIT_CODE
 }
