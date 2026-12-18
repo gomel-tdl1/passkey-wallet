@@ -89,6 +89,9 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-4-api-transfers`
 
+- [x] **Done 2026-12-18:** merged in pull request #11, which includes the refactor from pull
+  request #12.
+
 - `POST /bundler`: only the methods the page needs, only our EntryPoint, only known wallets.
 - `POST /transfers`: the sender is known; the operation is one plain ETH transfer; the nonce is
   current; the passkey signature is valid; no other open transfer. Then send to the bundler.
