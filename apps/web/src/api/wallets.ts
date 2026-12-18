@@ -1,6 +1,14 @@
-import type { WalletRecord } from '@passkey-wallet/shared'
+import { parseWalletRecord, type WalletRecord } from '@passkey-wallet/shared'
 
 export type NewWallet = Pick<WalletRecord, 'passkeyId' | 'publicKeyX' | 'publicKeyY'>
+
+// The server answered, but not with a wallet the page can use.
+export class UnexpectedResponseError extends Error {
+  constructor() {
+    super('The server answered with a wallet the page could not read')
+    this.name = 'UnexpectedResponseError'
+  }
+}
 
 // The server answered with an error status. The status tells the page whether to try again.
 export class ApiError extends Error {
@@ -28,15 +36,18 @@ export async function saveWallet(wallet: NewWallet): Promise<WalletRecord> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(wallet),
   })
-  return readWallet(response)
+  return readWallet(response, wallet.passkeyId)
 }
 
 export async function findWallet(passkeyId: string): Promise<WalletRecord> {
   const response = await fetch(`/api/wallets/${encodeURIComponent(passkeyId)}`)
-  return readWallet(response)
+  return readWallet(response, passkeyId)
 }
 
-async function readWallet(response: Response): Promise<WalletRecord> {
+// The answer must be the wallet that was asked for, with well-formed keys and address.
+async function readWallet(response: Response, passkeyId: string): Promise<WalletRecord> {
   if (!response.ok) throw new ApiError(response.status)
-  return (await response.json()) as WalletRecord
+  const wallet = parseWalletRecord(await response.json())
+  if (!wallet || wallet.passkeyId !== passkeyId) throw new UnexpectedResponseError()
+  return wallet
 }
