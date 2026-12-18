@@ -4,10 +4,34 @@
   "files": { "includes": ["**", "!**/*.md", "!**/ignition/deployments"] },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "linter": {
+    "rules": {
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 10 }
+        },
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": { "maxLines": 30, "skipBlankLines": true }
+        }
+      },
+      "style": { "noMagicNumbers": "error" }
+    }
+  },
   "overrides": [
     {
       "includes": ["apps/api/**"],
       "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } }
+    },
+    {
+      "includes": ["**/tests/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noExcessiveLinesPerFunction": "off" },
+          "style": { "noMagicNumbers": "off" }
+        }
+      }
     }
   ]
 }
