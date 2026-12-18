@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BundlerUnreachableError, HttpBundlerService } from '../../src/bundler/bundler.service.ts'
-import type { Config } from '../../src/config.ts'
+import { testConfig } from '../helpers/config.ts'
 
 // Every server here listens on 127.0.0.1 only. No test reaches a real bundler.
 const servers: Server[] = []
@@ -18,13 +18,7 @@ async function serve(handler: Handler): Promise<string> {
 }
 
 function serviceFor(bundlerUrl: string, timeoutMs?: number): HttpBundlerService {
-  const config: Config = {
-    databaseUrl: 'postgres://fake',
-    sepoliaRpcUrl: 'https://rpc.example.invalid/fake',
-    bundlerUrl,
-    apiPort: 3001,
-  }
-  const service = new HttpBundlerService(config)
+  const service = new HttpBundlerService({ ...testConfig, bundlerUrl })
   if (timeoutMs !== undefined) service.timeoutMs = timeoutMs
   return service
 }
