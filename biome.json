@@ -1,35 +1,87 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/*.md", "!**/ignition/deployments"] },
-  "formatter": { "indentStyle": "space", "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.md", "!**/ignition/deployments"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
   "linter": {
     "rules": {
       "complexity": {
         "noExcessiveCognitiveComplexity": {
           "level": "error",
-          "options": { "maxAllowedComplexity": 10 }
+          "options": {
+            "maxAllowedComplexity": 10
+          }
         },
         "noExcessiveLinesPerFunction": {
           "level": "error",
-          "options": { "maxLines": 30, "skipBlankLines": true }
+          "options": {
+            "maxLines": 30,
+            "skipBlankLines": true
+          }
         }
       },
-      "style": { "noMagicNumbers": "error" }
+      "style": {
+        "noMagicNumbers": "error"
+      }
     }
   },
   "overrides": [
     {
+      "includes": ["apps/*/src/**", "packages/*/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@passkey-wallet/shared/testing": "Test helpers create keys in memory. App code must not use them."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tests/**"],
+                    "message": "App code must not import from a tests folder."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/api/**"],
-      "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } }
+      "javascript": {
+        "parser": {
+          "unsafeParameterDecoratorsEnabled": true
+        }
+      }
     },
     {
       "includes": ["**/tests/**"],
       "linter": {
         "rules": {
-          "complexity": { "noExcessiveLinesPerFunction": "off" },
-          "style": { "noMagicNumbers": "off" }
+          "complexity": {
+            "noExcessiveLinesPerFunction": "off"
+          },
+          "style": {
+            "noMagicNumbers": "off"
+          }
         }
       }
     }
