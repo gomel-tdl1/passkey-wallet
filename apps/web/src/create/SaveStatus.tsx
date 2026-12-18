@@ -1,10 +1,9 @@
 import type { WalletRecord } from '@passkey-wallet/shared'
 import type { UseMutationResult } from '@tanstack/react-query'
-import { ApiError, type NewWallet } from '../api/wallets.ts'
+import { isConflict, type NewWallet } from '../api/wallets.ts'
 import { Alert } from '../ui/Alert.tsx'
 import { Button } from '../ui/Button.tsx'
 
-const CONFLICT_STATUS = 409
 const CONFLICT_MESSAGE =
   'This passkey is already saved with a different key, so no wallet was created here.'
 const SAVE_FAILED_MESSAGE = 'We could not save your wallet yet.'
@@ -18,7 +17,7 @@ type Props = {
 // Shows the save while it runs. The address is never shown here: only a saved wallet reaches the
 // wallet view.
 export function SaveStatus({ save, onTryAgain, onBack }: Props) {
-  const conflict = save.error instanceof ApiError && save.error.status === CONFLICT_STATUS
+  const conflict = isConflict(save.error)
 
   return (
     <section>

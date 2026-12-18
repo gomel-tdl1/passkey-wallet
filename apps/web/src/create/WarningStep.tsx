@@ -1,5 +1,6 @@
 import { Alert } from '../ui/Alert.tsx'
 import { Button } from '../ui/Button.tsx'
+import { WaitingForPasskey } from '../ui/WaitingForPasskey.tsx'
 
 const WARNING = 'A lost passkey means a lost wallet. There is no recovery.'
 
@@ -26,7 +27,7 @@ export function WarningStep({ prompting, promptError, onConfirm, onCancel }: Pro
           Not now
         </Button>
       </div>
-      {prompting && <p className="mt-4 text-stone-700">Waiting for your passkey…</p>}
+      {prompting && <WaitingForPasskey />}
       {promptError && <Alert>{promptError}</Alert>}
     </section>
   )

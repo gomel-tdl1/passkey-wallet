@@ -1,18 +1,14 @@
-import type { WalletRecord } from '@passkey-wallet/shared'
 import {
   decodeWebAuthnSignature,
   encodeWebAuthnSignature,
   verifyChallengeSignature,
+  type WalletRecord,
   type WebAuthnResult,
 } from '@passkey-wallet/shared'
-import { type Hex, toHex } from 'viem'
-import { ApiError, findWallet } from '../api/wallets.ts'
+import type { Hex } from 'viem'
+import { findWallet, isNotFound } from '../api/wallets.ts'
 import { signChallenge } from '../passkey/index.ts'
-import { randomBytes } from '../passkey/random.ts'
-
-// A fresh challenge per attempt, so an old signature cannot be replayed.
-const CHALLENGE_BYTES = 32
-const NOT_FOUND = 404
+import { randomChallenge } from '../passkey/random.ts'
 
 export type OpenOutcome =
   { opened: true; wallet: WalletRecord } | { opened: false; reason: 'no-wallet' | 'bad-signature' }
@@ -31,16 +27,14 @@ function signedByStoredKey(challenge: Hex, result: WebAuthnResult, wallet: Walle
 // Throws when the visitor cancels the prompt or the server cannot be reached. The caller decides
 // what to show for those.
 export async function openWallet(): Promise<OpenOutcome> {
-  const challenge = toHex(randomBytes(CHALLENGE_BYTES))
+  const challenge = randomChallenge()
   const { passkeyId, result } = await signChallenge(challenge)
 
   let wallet: WalletRecord
   try {
     wallet = await findWallet(passkeyId)
   } catch (error) {
-    if (error instanceof ApiError && error.status === NOT_FOUND) {
-      return { opened: false, reason: 'no-wallet' }
-    }
+    if (isNotFound(error)) return { opened: false, reason: 'no-wallet' }
     throw error
   }
 

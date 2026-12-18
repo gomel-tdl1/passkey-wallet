@@ -5,6 +5,7 @@ import { type OpenOutcome, openWallet } from '../open/openWallet.ts'
 import { isPasskeyCancelled } from '../passkey/index.ts'
 import { Alert } from '../ui/Alert.tsx'
 import { Button } from '../ui/Button.tsx'
+import { WaitingForPasskey } from '../ui/WaitingForPasskey.tsx'
 
 const NO_WALLET_MESSAGE = 'This passkey has no wallet here'
 const BAD_SIGNATURE_MESSAGE =
@@ -48,7 +49,7 @@ export function Start({ onCreate, onOpened }: Props) {
           Open my wallet
         </Button>
       </div>
-      {open.isPending && <p className="mt-4 text-stone-700">Waiting for your passkey…</p>}
+      {open.isPending && <WaitingForPasskey />}
       {message && <Alert>{message}</Alert>}
     </section>
   )

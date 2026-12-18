@@ -21,13 +21,24 @@ export class ApiError extends Error {
   }
 }
 
-const SERVER_ERROR_FROM = 500
+// Status codes from RFC 9110, section 15: the names and the classes the page checks for.
+const HTTP_NOT_FOUND = 404 // section 15.5.5
+const HTTP_CONFLICT = 409 // section 15.5.10
+const HTTP_SERVER_ERROR = 500 // the 5xx class, section 15.6
+
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === HTTP_NOT_FOUND
+}
+
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === HTTP_CONFLICT
+}
 
 // A save that failed because the server or the network is down may succeed later. A refusal such
 // as 409 will not, so the page does not retry it.
 export function isTransientSaveError(error: unknown): boolean {
   if (error instanceof TypeError) return true
-  return error instanceof ApiError && error.status >= SERVER_ERROR_FROM
+  return error instanceof ApiError && error.status >= HTTP_SERVER_ERROR
 }
 
 export async function saveWallet(wallet: NewWallet): Promise<WalletRecord> {

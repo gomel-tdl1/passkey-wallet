@@ -1,12 +1,10 @@
+import { coordinateToHex } from '@passkey-wallet/shared'
 import { WebAuthnP256 } from 'ox'
-import { type Hex, pad, toHex } from 'viem'
-import { randomBytes } from './random.ts'
+import type { Hex } from 'viem'
+import { randomBytes, randomChallenge } from './random.ts'
 
 // A random user ID per passkey, never derived from a name, so the ID reveals nothing about the visitor.
 const USER_ID_BYTES = 16
-const CHALLENGE_BYTES = 32
-// A P-256 coordinate is 32 bytes.
-const COORDINATE_BYTES = 32
 // The name the device shows in its prompt. It identifies nobody.
 const PASSKEY_NAME = 'Passkey wallet'
 
@@ -19,7 +17,7 @@ export async function createPasskey(): Promise<NewPasskey> {
     name: PASSKEY_NAME,
     rp: { id: window.location.hostname, name: PASSKEY_NAME },
     user: { id: randomBytes(USER_ID_BYTES), name: PASSKEY_NAME, displayName: PASSKEY_NAME },
-    challenge: toHex(randomBytes(CHALLENGE_BYTES)),
+    challenge: randomChallenge(),
     authenticatorSelection: {
       residentKey: 'required',
       requireResidentKey: true,
@@ -29,7 +27,7 @@ export async function createPasskey(): Promise<NewPasskey> {
 
   return {
     passkeyId: credential.id,
-    publicKeyX: pad(toHex(credential.publicKey.x), { size: COORDINATE_BYTES }),
-    publicKeyY: pad(toHex(credential.publicKey.y), { size: COORDINATE_BYTES }),
+    publicKeyX: coordinateToHex(credential.publicKey.x),
+    publicKeyY: coordinateToHex(credential.publicKey.y),
   }
 }
