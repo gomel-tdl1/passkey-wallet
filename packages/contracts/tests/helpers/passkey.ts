@@ -1,5 +1,11 @@
-import { P256, WebAuthnP256 } from 'ox'
-import { encodeAbiParameters, type Hex, pad, toHex } from 'viem'
+import { encodeWebAuthnSignatureFields, webAuthnSignatureFields } from '@passkey-wallet/shared'
+import {
+  newPasskey,
+  signChallenge,
+  USER_PRESENT_AND_VERIFIED,
+  USER_PRESENT_ONLY,
+} from '@passkey-wallet/shared/testing'
+import type { Hex } from 'viem'
 
 export type Passkey = {
   x: Hex
@@ -8,47 +14,19 @@ export type Passkey = {
 }
 
 // Creates a passkey with a random key that exists only in memory.
-// sign() returns the ABI encoding of WebAuthnAuth, the signature format that the wallet expects.
+// sign() returns the ABI encoding of WebAuthnAuth, the signature format that the wallet expects. The
+// signature is encoded exactly as signed, without the low-s conversion of encodeWebAuthnSignature,
+// so these tests see what the contract itself accepts.
 export function createPasskey(): Passkey {
-  const privateKey = P256.randomPrivateKey()
-  const publicKey = P256.getPublicKey({ privateKey })
+  const { privateKey, x, y } = newPasskey()
 
   return {
-    x: pad(toHex(publicKey.x), { size: 32 }),
-    y: pad(toHex(publicKey.y), { size: 32 }),
+    x,
+    y,
     sign(challenge, options = {}) {
-      // Flag 5 means "user present" (bit 0) and "user verified" (bit 2). Flag 1 means present only.
-      const flag = options.userVerified === false ? 1 : 5
-      const { metadata, payload } = WebAuthnP256.getSignPayload({
-        challenge,
-        origin: 'http://localhost',
-        rpId: 'localhost',
-        flag,
-      })
-      const { r, s } = P256.sign({ payload, privateKey, hash: true })
-      const { challengeIndex, typeIndex } = metadata
-      if (challengeIndex === undefined || typeIndex === undefined) {
-        throw new Error('getSignPayload did not return the client data indexes')
-      }
-
-      return encodeAbiParameters(
-        [
-          { type: 'bytes32' },
-          { type: 'bytes32' },
-          { type: 'uint256' },
-          { type: 'uint256' },
-          { type: 'bytes' },
-          { type: 'string' },
-        ],
-        [
-          pad(toHex(r), { size: 32 }),
-          pad(toHex(s), { size: 32 }),
-          BigInt(challengeIndex),
-          BigInt(typeIndex),
-          metadata.authenticatorData,
-          metadata.clientDataJSON,
-        ],
-      )
+      const flag = options.userVerified === false ? USER_PRESENT_ONLY : USER_PRESENT_AND_VERIFIED
+      const result = signChallenge(privateKey, challenge, flag)
+      return encodeWebAuthnSignatureFields(webAuthnSignatureFields(result))
     },
   }
 }
