@@ -1,15 +1,26 @@
-import { decodeAbiParameters, decodeFunctionData, encodeFunctionData, pad } from 'viem'
+import {
+  decodeAbiParameters,
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  type Hex,
+  pad,
+} from 'viem'
 import { getUserOperationHash } from 'viem/account-abstraction'
 import { describe, expect, it } from 'vitest'
 import { accountFactoryAbi, passkeyWalletAbi } from '../src/abis.ts'
 import { FACTORY_ADDRESS } from '../src/chain.ts'
 import {
   buildOperation,
+  decodeTransfer,
   encodeInitData,
+  encodeTransfer,
   getOperationHash,
   type OperationInput,
   SPONSORSHIP_ENABLED,
 } from '../src/operation.ts'
+import { TEST_GAS_AND_FEES } from './helpers/testing.ts'
 
 const sender = '0x00000000000000000000000000000000000000aa'
 const recipient = '0x00000000000000000000000000000000000000bb'
@@ -21,9 +32,23 @@ const input: OperationInput = {
   nonce: 7n,
   to: recipient,
   value: 10n ** 16n,
-  gas: { callGasLimit: 300000n, verificationGasLimit: 1000000n, preVerificationGas: 100000n },
-  fees: { maxFeePerGas: 2_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n },
+  ...TEST_GAS_AND_FEES,
 }
+
+// The execute() batch layout, written out here so the tests do not trust the code they check.
+const CALL_LIST_LAYOUT = [
+  {
+    type: 'tuple[]',
+    components: [
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'data', type: 'bytes' },
+    ],
+  },
+] as const
+
+// ERC-7579 batch mode: call type 0x01 in the first byte, the rest zero.
+const BATCH_MODE = pad('0x01', { dir: 'right', size: 32 })
 
 describe('buildOperation', () => {
   it('copies the sender, nonce, gas and fees, with an empty signature', () => {
@@ -48,21 +73,9 @@ describe('buildOperation', () => {
 
     expect(functionName).toBe('execute')
     const [mode, executionData] = args as [`0x${string}`, `0x${string}`]
-    expect(mode).toBe(pad('0x01', { dir: 'right', size: 32 }))
+    expect(mode).toBe(BATCH_MODE)
 
-    const [calls] = decodeAbiParameters(
-      [
-        {
-          type: 'tuple[]',
-          components: [
-            { name: 'to', type: 'address' },
-            { name: 'value', type: 'uint256' },
-            { name: 'data', type: 'bytes' },
-          ],
-        },
-      ],
-      executionData,
-    )
+    const [calls] = decodeAbiParameters(CALL_LIST_LAYOUT, executionData)
     expect(calls).toEqual([{ to: recipient, value: 10n ** 16n, data: '0x' }])
   })
 
@@ -122,5 +135,50 @@ describe('getOperationHash', () => {
         userOperation: operation,
       }),
     )
+  })
+})
+
+describe('decodeTransfer', () => {
+  // decodeAbiParameters returns checksummed addresses, so the expected recipient is checksummed too.
+  const call = { to: getAddress(recipient), value: 10n ** 16n }
+
+  // Builds execute() calldata for any list of calls, so tests can make batches we never build.
+  function executeWith(calls: { to: Hex; value: bigint; data: Hex }[]): Hex {
+    const executionData = encodeAbiParameters(CALL_LIST_LAYOUT, [calls])
+    return encodeFunctionData({
+      abi: passkeyWalletAbi,
+      functionName: 'execute',
+      args: [BATCH_MODE, executionData],
+    })
+  }
+
+  it('reads back the recipient and amount of a transfer built here', () => {
+    expect(decodeTransfer(encodeTransfer(call))).toEqual(call)
+  })
+
+  it('refuses a batch with two calls', () => {
+    const data = executeWith([
+      { to: recipient, value: 1n, data: '0x' },
+      { to: recipient, value: 2n, data: '0x' },
+    ])
+
+    expect(decodeTransfer(data)).toBeUndefined()
+  })
+
+  it('refuses a call that has data', () => {
+    const data = executeWith([{ to: recipient, value: 1n, data: '0x1234' }])
+
+    expect(decodeTransfer(data)).toBeUndefined()
+  })
+
+  it('refuses another function of the wallet', () => {
+    expect(
+      decodeTransfer(encodeInitData(pad('0x01', { size: 32 }), pad('0x02', { size: 32 }))),
+    ).toBeUndefined()
+  })
+
+  it('refuses bytes that are not calldata at all', () => {
+    expect(decodeTransfer('0x1234')).toBeUndefined()
+    expect(decodeTransfer('0x')).toBeUndefined()
   })
 })

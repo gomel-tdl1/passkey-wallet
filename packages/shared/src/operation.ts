@@ -1,4 +1,12 @@
-import { type Address, encodeAbiParameters, encodeFunctionData, type Hex, pad } from 'viem'
+import {
+  type Address,
+  decodeAbiParameters,
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeFunctionData,
+  type Hex,
+  pad,
+} from 'viem'
 import { getUserOperationHash, type UserOperation } from 'viem/account-abstraction'
 import { accountFactoryAbi, passkeyWalletAbi } from './abis.ts'
 import { CHAIN_ID, ENTRY_POINT_ADDRESS, FACTORY_ADDRESS } from './chain.ts'
@@ -17,27 +25,55 @@ export function encodeInitData(x: Hex, y: Hex): Hex {
   })
 }
 
-// One plain ETH transfer, as the single call of a batch.
-export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
-  const executionData = encodeAbiParameters(
-    [
-      {
-        type: 'tuple[]',
-        components: [
-          { name: 'to', type: 'address' },
-          { name: 'value', type: 'uint256' },
-          { name: 'data', type: 'bytes' },
-        ],
-      },
+// The execution data of a batch: a list of calls, each with a target, an amount and data.
+const CALL_LIST = [
+  {
+    type: 'tuple[]',
+    components: [
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'data', type: 'bytes' },
     ],
-    [[{ to: call.to, value: call.value, data: '0x' }]],
-  )
+  },
+] as const
+
+export type Call = { to: Address; value: bigint; data?: Hex }
+
+// The wallet's execute() call data for a batch of calls. A call without data sends only ETH.
+export function encodeExecute(calls: Call[]): Hex {
+  const executionData = encodeAbiParameters(CALL_LIST, [
+    calls.map((call) => ({ to: call.to, value: call.value, data: call.data ?? '0x' })),
+  ])
 
   return encodeFunctionData({
     abi: passkeyWalletAbi,
     functionName: 'execute',
     args: [BATCH_MODE, executionData],
   })
+}
+
+// One plain ETH transfer, as the single call of a batch.
+export function encodeTransfer(call: { to: Address; value: bigint }): Hex {
+  return encodeExecute([call])
+}
+
+// The inverse of encodeTransfer. Returns undefined unless the call data is exactly one plain ETH
+// transfer that encodeTransfer would build: a batch with two calls, a call with data, or another
+// function gives undefined.
+export function decodeTransfer(callData: Hex): { to: Address; value: bigint } | undefined {
+  try {
+    const decoded = decodeFunctionData({ abi: passkeyWalletAbi, data: callData })
+    if (decoded.functionName !== 'execute') return undefined
+
+    const [calls] = decodeAbiParameters(CALL_LIST, decoded.args[1])
+    const [call] = calls
+    if (calls.length !== 1 || !call) return undefined
+    const transfer = { to: call.to, value: call.value }
+
+    return encodeTransfer(transfer).toLowerCase() === callData.toLowerCase() ? transfer : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export type OperationInput = {

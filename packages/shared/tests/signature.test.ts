@@ -8,6 +8,7 @@ import {
   toLowS,
   type WebAuthnResult,
 } from '../src/signature.ts'
+import { newPasskey, signChallenge } from './helpers/testing.ts'
 
 describe('toLowS', () => {
   it('keeps s at or below half the curve order', () => {
@@ -25,16 +26,10 @@ describe('encodeWebAuthnSignature', () => {
   const challenge = pad('0x1234', { size: 32 })
 
   function signWithRandomKey() {
-    const privateKey = P256.randomPrivateKey()
+    const { privateKey } = newPasskey()
     const publicKey = P256.getPublicKey({ privateKey })
-    const { metadata, payload } = WebAuthnP256.getSignPayload({
-      challenge,
-      origin: 'http://localhost',
-      rpId: 'localhost',
-      flag: 5,
-    })
-    const { r, s } = P256.sign({ payload, privateKey, hash: true })
-    return { metadata, publicKey, r, s }
+    const { metadata, signature } = signChallenge(privateKey, challenge)
+    return { metadata, publicKey, r: signature.r, s: signature.s }
   }
 
   it('encodes a high s as the low s that the wallet accepts', () => {

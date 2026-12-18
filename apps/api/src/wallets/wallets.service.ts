@@ -1,9 +1,10 @@
-import { ConflictException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
+import { ConflictException, Inject, Injectable } from '@nestjs/common'
 import { encodeInitData } from '@passkey-wallet/shared'
 import type { Address, Hex } from 'viem'
-import { ChainService } from '../chain/chain.service.ts'
+import { ChainService, readChain } from '../chain/chain.service.ts'
 import type { Database } from '../db/client.ts'
 import { DATABASE } from '../db/database.token.ts'
+import { isUniqueViolation } from '../db/errors.ts'
 import type { Wallet } from '../db/schema.ts'
 import { findWallet, saveWallet } from '../db/wallets.ts'
 import type { CreateWalletInput } from './wallets.schemas.ts'
@@ -15,14 +16,8 @@ export type WalletView = {
   address: string
 }
 
-export const ALREADY_SAVED_WITH_ANOTHER_KEY = 'This passkey ID is already saved with another key'
+const ALREADY_SAVED_WITH_ANOTHER_KEY = 'This passkey ID is already saved with another key'
 const ADDRESS_ALREADY_USED = 'This wallet address is already used by another passkey'
-
-// Postgres error code 23505: a unique constraint is violated. Drizzle may wrap the driver error.
-function isUniqueViolation(error: unknown): boolean {
-  const e = error as { code?: string; cause?: { code?: string } }
-  return (e.code ?? e.cause?.code) === '23505'
-}
 
 function toView(wallet: Wallet): WalletView {
   return {
@@ -83,10 +78,6 @@ export class WalletsService {
 
   private async predictAddress(input: CreateWalletInput): Promise<Address> {
     const initData: Hex = encodeInitData(input.publicKeyX as Hex, input.publicKeyY as Hex)
-    try {
-      return await this.chain.predictAddress(initData)
-    } catch {
-      throw new ServiceUnavailableException('The chain could not be reached, try again later')
-    }
+    return readChain(() => this.chain.predictAddress(initData))
   }
 }
