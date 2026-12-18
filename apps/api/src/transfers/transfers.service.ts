@@ -72,7 +72,8 @@ function isFailedWithoutReceipt(transfer: Transfer): boolean {
 // A status that a receipt can no longer change.
 function isFinal(transfer: Transfer): boolean {
   return (
-    transfer.status === 'succeeded' || (transfer.status === 'failed' && !!transfer.transactionHash)
+    transfer.status === 'succeeded' ||
+    (transfer.status === 'failed' && !isFailedWithoutReceipt(transfer))
   )
 }
 
