@@ -659,6 +659,20 @@ describe('GET /transfers/:hash', () => {
     })
   })
 
+  it('answers a reverted transfer from storage without asking the bundler again', async () => {
+    const { server, bundler, hash } = await sendOne()
+    bundler.answerReceipts((hash) => receiptOf(false, hash))
+    expect((await get(server, hash)).body.status).toBe('failed')
+    const receiptCalls = () =>
+      bundler.calls.filter((call) => call.method === 'eth_getUserOperationReceipt').length
+    const asked = receiptCalls()
+
+    const response = await get(server, hash)
+
+    expect(response.body.status).toBe('failed')
+    expect(receiptCalls()).toBe(asked)
+  })
+
   it('stays pending while the bundler has no receipt yet', async () => {
     const { server, bundler, hash } = await sendOne()
     bundler.answerReceipts(() => ({ result: null }))
