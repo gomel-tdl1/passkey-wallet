@@ -12,18 +12,26 @@ const SAVE_FAILED_MESSAGE = 'We could not save your wallet yet.'
 type Props = {
   save: UseMutationResult<WalletRecord, Error, NewWallet>
   onTryAgain: () => void
+  onBack: () => void
 }
 
 // Shows the save while it runs. The address is never shown here: only a saved wallet reaches the
 // wallet view.
-export function SaveStatus({ save, onTryAgain }: Props) {
+export function SaveStatus({ save, onTryAgain, onBack }: Props) {
   const conflict = save.error instanceof ApiError && save.error.status === CONFLICT_STATUS
 
   return (
     <section>
       <h1 className="text-2xl font-semibold">Create your wallet</h1>
       {save.isPending && <p className="mt-4 text-stone-700">Saving your wallet…</p>}
-      {conflict && <Alert>{CONFLICT_MESSAGE}</Alert>}
+      {conflict && (
+        <div>
+          <Alert>{CONFLICT_MESSAGE}</Alert>
+          <Button variant="text" onClick={onBack}>
+            Back
+          </Button>
+        </div>
+      )}
       {save.isError && !conflict && (
         <div>
           <Alert>{SAVE_FAILED_MESSAGE}</Alert>

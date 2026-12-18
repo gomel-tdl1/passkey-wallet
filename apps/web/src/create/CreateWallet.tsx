@@ -42,5 +42,5 @@ export function CreateWallet({ onSaved, onCancel }: Props) {
       />
     )
   }
-  return <SaveStatus save={save} onTryAgain={() => save.mutate(passkey)} />
+  return <SaveStatus save={save} onTryAgain={() => save.mutate(passkey)} onBack={onCancel} />
 }
