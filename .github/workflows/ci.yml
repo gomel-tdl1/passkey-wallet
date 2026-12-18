@@ -19,4 +19,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The browser test drives Chromium with Chrome's virtual passkey.
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check
