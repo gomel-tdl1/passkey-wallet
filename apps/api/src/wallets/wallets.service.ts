@@ -16,7 +16,7 @@ export type WalletView = {
   address: string
 }
 
-export const ALREADY_SAVED_WITH_ANOTHER_KEY = 'This passkey ID is already saved with another key'
+const ALREADY_SAVED_WITH_ANOTHER_KEY = 'This passkey ID is already saved with another key'
 const ADDRESS_ALREADY_USED = 'This wallet address is already used by another passkey'
 
 function toView(wallet: Wallet): WalletView {

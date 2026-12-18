@@ -5,7 +5,11 @@ import { bytes32Schema } from '../common/hex.schemas.ts'
 // WebAuthn allows credential IDs of at most 1023 bytes. Base64url stores 6 bits per character, so
 // 1023 bytes = 1023 * 8 / 6 = 1364 characters (no padding).
 const MAX_CREDENTIAL_ID_BYTES = 1023
-const MAX_PASSKEY_ID_LENGTH = Math.ceil((MAX_CREDENTIAL_ID_BYTES * 8) / 6)
+const BITS_PER_BYTE = 8
+const BITS_PER_BASE64_CHARACTER = 6
+const MAX_PASSKEY_ID_LENGTH = Math.ceil(
+  (MAX_CREDENTIAL_ID_BYTES * BITS_PER_BYTE) / BITS_PER_BASE64_CHARACTER,
+)
 
 // base64url, as WebAuthn gives credential IDs.
 export const passkeyIdSchema = z

@@ -40,8 +40,10 @@ const TYPE_FIELD = utf8.encode('"type":"webauthn.get"')
 
 // Authenticator data starts with a 32-byte rpIdHash, then one byte of flags, then a 4-byte counter.
 const RP_ID_HASH_BYTES = 32
+const FLAGS_BYTES = 1
+const SIGN_COUNT_BYTES = 4
 const FLAGS_INDEX = RP_ID_HASH_BYTES
-const MIN_AUTHENTICATOR_DATA_BYTES = RP_ID_HASH_BYTES + 1 + 4
+const MIN_AUTHENTICATOR_DATA_BYTES = RP_ID_HASH_BYTES + FLAGS_BYTES + SIGN_COUNT_BYTES
 const FLAG_USER_PRESENT = 0x01
 const FLAG_USER_VERIFIED = 0x04
 const FLAG_BACKUP_ELIGIBLE = 0x08
