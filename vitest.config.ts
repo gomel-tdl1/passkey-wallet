@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import react from '@vitejs/plugin-react'
 import swc from 'unplugin-swc'
 import { defineConfig } from 'vitest/config'
 
@@ -15,7 +16,7 @@ export default defineConfig({
         test: {
           name: 'default',
           include: [`tests/${testFile}`, `{apps,packages,labs}/*/tests/${testFile}`],
-          exclude: [...excluded, 'apps/api/tests/**'],
+          exclude: [...excluded, 'apps/api/tests/**', 'apps/web/tests/**'],
         },
       },
       {
@@ -33,6 +34,16 @@ export default defineConfig({
           // Each test starts an in-memory Postgres and runs its migrations, which takes seconds on CI.
           testTimeout: 30_000,
           hookTimeout: 30_000,
+        },
+      },
+      {
+        // The page's components render in jsdom. The real browser runs in the contracts package's test.
+        plugins: [react()],
+        test: {
+          name: 'web',
+          environment: 'jsdom',
+          include: [`apps/web/tests/${testFile}`],
+          exclude: excluded,
         },
       },
     ],

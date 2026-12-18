@@ -1,0 +1,120 @@
+import { newPasskey, signChallenge as signWithKey } from '@passkey-wallet/shared/testing'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { Hex } from 'viem'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { App } from '../../src/App.tsx'
+import { isPasskeySupported, signChallenge } from '../../src/passkey/index.ts'
+import { jsonResponse } from '../helpers/responses.ts'
+
+vi.mock('../../src/passkey/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/passkey/index.ts')>()),
+  isPasskeySupported: vi.fn(() => true),
+  createPasskey: vi.fn(),
+  signChallenge: vi.fn(),
+}))
+
+const ADDRESS = `0x${'cd'.repeat(20)}`
+const PASSKEY_ID = 'passkey-1'
+const CHALLENGE_PATTERN = /^0x[0-9a-f]{64}$/
+
+const fetchMock = vi.fn()
+
+// The browser signs with the passkey the test holds, and reports the passkey ID it used.
+function signedBy(privateKey: Hex, id = PASSKEY_ID) {
+  return async (challenge: Hex) => ({ id, result: signWithKey(privateKey, challenge) })
+}
+
+// The API's answer for the stored passkey, with the public key a passkey gave when it was created.
+function storedWallet(publicKey: { x: Hex; y: Hex }) {
+  return {
+    passkeyId: PASSKEY_ID,
+    publicKeyX: publicKey.x,
+    publicKeyY: publicKey.y,
+    address: ADDRESS,
+  }
+}
+
+beforeEach(() => {
+  vi.mocked(isPasskeySupported).mockReturnValue(true)
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  fetchMock.mockReset()
+  vi.mocked(signChallenge).mockReset()
+  vi.unstubAllGlobals()
+})
+
+it('reports a passkey that has no wallet here', async () => {
+  const stored = newPasskey()
+  vi.mocked(signChallenge).mockImplementation(signedBy(stored.privateKey))
+  fetchMock.mockResolvedValueOnce(jsonResponse(404, { message: 'No wallet has this passkey ID' }))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByText('This passkey has no wallet here')
+  expect(screen.queryByText(ADDRESS)).toBeNull()
+})
+
+it('opens the wallet with the stored address when the signature matches the stored key', async () => {
+  const stored = newPasskey()
+  vi.mocked(signChallenge).mockImplementation(signedBy(stored.privateKey))
+  fetchMock.mockResolvedValueOnce(jsonResponse(200, storedWallet(stored)))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByText(ADDRESS)
+  expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/wallets/${PASSKEY_ID}`)
+})
+
+it('asks the passkey for a signature of a random 32-byte challenge, without choosing a passkey', async () => {
+  const stored = newPasskey()
+  vi.mocked(signChallenge).mockImplementation(signedBy(stored.privateKey))
+  fetchMock.mockResolvedValueOnce(jsonResponse(200, storedWallet(stored)))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+  await screen.findByText(ADDRESS)
+
+  const [challenge, credentialId] = vi.mocked(signChallenge).mock.calls[0] ?? []
+  expect(challenge).toMatch(CHALLENGE_PATTERN)
+  expect(credentialId).toBeUndefined()
+})
+
+it('does not open the wallet when the signature is made by another key', async () => {
+  const stored = newPasskey()
+  const other = newPasskey()
+  vi.mocked(signChallenge).mockImplementation(signedBy(other.privateKey))
+  fetchMock.mockResolvedValueOnce(jsonResponse(200, storedWallet(stored)))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByText(/was not opened/)
+  expect(screen.queryByText(ADDRESS)).toBeNull()
+})
+
+it('goes back to the start, without an error, when the visitor cancels the passkey prompt', async () => {
+  vi.mocked(signChallenge).mockRejectedValue(
+    new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'),
+  )
+  fetchMock.mockResolvedValue(jsonResponse(200, {}))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByRole('button', { name: 'Open my wallet' })
+  expect(screen.getByRole('button', { name: 'Create a wallet' })).toBeTruthy()
+  expect(screen.queryByText(/was not opened/)).toBeNull()
+  expect(screen.queryByText('This passkey has no wallet here')).toBeNull()
+  expect(fetchMock).not.toHaveBeenCalled()
+})

@@ -1,0 +1,109 @@
+import { newPasskey } from '@passkey-wallet/shared/testing'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { App } from '../../src/App.tsx'
+import { createPasskey, isPasskeySupported } from '../../src/passkey/index.ts'
+import { jsonResponse } from '../helpers/responses.ts'
+
+vi.mock('../../src/passkey/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/passkey/index.ts')>()),
+  isPasskeySupported: vi.fn(() => true),
+  createPasskey: vi.fn(),
+  signChallenge: vi.fn(),
+}))
+
+const ADDRESS = `0x${'ab'.repeat(20)}`
+const WARNING = 'A lost passkey means a lost wallet. There is no recovery.'
+// Waiting longer than the page's retry delays, so a retried save has time to succeed.
+const RETRY_WAIT_MS = 5_000
+
+const key = newPasskey()
+const PASSKEY = { id: 'passkey-1', publicKeyX: key.x, publicKeyY: key.y }
+const SAVED_WALLET = { ...PASSKEY, address: ADDRESS }
+const SAVE_BODY = JSON.stringify({
+  passkeyId: PASSKEY.id,
+  publicKeyX: PASSKEY.publicKeyX,
+  publicKeyY: PASSKEY.publicKeyY,
+})
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  vi.mocked(isPasskeySupported).mockReturnValue(true)
+  vi.mocked(createPasskey).mockResolvedValue(PASSKEY)
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  fetchMock.mockReset()
+  vi.mocked(createPasskey).mockReset()
+  vi.unstubAllGlobals()
+})
+
+// Opens the create screen, past the warning, and confirms it.
+async function confirmCreate(user: ReturnType<typeof userEvent.setup>) {
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Create a wallet' }))
+  await user.click(screen.getByRole('button', { name: 'I understand, create my passkey' }))
+}
+
+it('shows the warning first and calls the passkey prompt only after the visitor confirms', async () => {
+  fetchMock.mockResolvedValueOnce(jsonResponse(201, SAVED_WALLET))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Create a wallet' }))
+  expect(screen.getByText(WARNING)).toBeTruthy()
+  expect(createPasskey).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'I understand, create my passkey' }))
+  await screen.findByText(ADDRESS)
+  expect(createPasskey).toHaveBeenCalledTimes(1)
+})
+
+it('shows the address only after the server saved the wallet, retrying 503 responses', async () => {
+  fetchMock
+    .mockResolvedValueOnce(jsonResponse(503, {}))
+    .mockResolvedValueOnce(jsonResponse(503, {}))
+    .mockResolvedValueOnce(jsonResponse(201, SAVED_WALLET))
+  const user = userEvent.setup()
+
+  await confirmCreate(user)
+  expect(screen.queryByText(ADDRESS)).toBeNull()
+
+  await screen.findByText(ADDRESS, {}, { timeout: RETRY_WAIT_MS })
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+it('offers Try again when the server keeps failing, and then resends the same passkey', async () => {
+  fetchMock.mockResolvedValue(jsonResponse(503, {}))
+  const user = userEvent.setup()
+  await confirmCreate(user)
+
+  await screen.findByRole('button', { name: 'Try again' }, { timeout: RETRY_WAIT_MS })
+  expect(screen.queryByText(ADDRESS)).toBeNull()
+
+  fetchMock.mockResolvedValue(jsonResponse(201, SAVED_WALLET))
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText(ADDRESS, {}, { timeout: RETRY_WAIT_MS })
+
+  expect(createPasskey).toHaveBeenCalledTimes(1)
+  const bodies = fetchMock.mock.calls.map(([, init]) => String(init?.body))
+  expect(new Set(bodies)).toEqual(new Set([SAVE_BODY]))
+})
+
+it('shows an error and no address when the passkey ID is saved with another key', async () => {
+  fetchMock.mockResolvedValue(
+    jsonResponse(409, { message: 'This passkey ID is already saved with another key' }),
+  )
+  const user = userEvent.setup()
+
+  await confirmCreate(user)
+
+  await screen.findByText(/already saved with a different key/)
+  expect(screen.queryByText(ADDRESS)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
