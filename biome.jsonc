@@ -40,6 +40,10 @@
       }
     }
   },
+  // Order matters. When several overrides match a file, a later one can reset settings that an
+  // earlier one set. Keep the apps/api override after the import restriction for source folders:
+  // placed before it, its unsafeParameterDecoratorsEnabled was reset, and every NestJS file in
+  // apps/api/src failed to parse ("Decorators are not valid here").
   "overrides": [
     {
       "includes": ["apps/*/src/**", "packages/*/src/**"],
