@@ -1,23 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { findWallet, saveWallet } from '../../src/db/wallets.ts'
 import { createTestDatabase } from '../helpers/database.ts'
+import { pgCode, pgConstraint, rejectionOf } from '../helpers/postgres.ts'
 
-const x = '0x' + '11'.repeat(32)
-const y = '0x' + '22'.repeat(32)
-const address = '0x' + 'ab'.repeat(20)
-
-// Postgres error codes: 23505 unique violation, 23514 check violation. Drizzle may wrap the
-// driver error, so the code can be on the error itself or on its cause.
-function pgCode(error: unknown): string | undefined {
-  const e = error as { code?: string; cause?: { code?: string } }
-  return e.code ?? e.cause?.code
-}
-
-// The name of the violated constraint, so each test proves its own rule.
-function pgConstraint(error: unknown): string | undefined {
-  const e = error as { constraint?: string; cause?: { constraint?: string } }
-  return e.constraint ?? e.cause?.constraint
-}
+const x = `0x${'11'.repeat(32)}`
+const y = `0x${'22'.repeat(32)}`
+const address = `0x${'ab'.repeat(20)}`
 
 describe('wallets', () => {
   it('saves a wallet and reads it back', async () => {
@@ -51,9 +39,9 @@ describe('wallets', () => {
 
     const second = await saveWallet(db, {
       passkeyId: 'passkey-1',
-      publicKeyX: '0x' + '33'.repeat(32),
-      publicKeyY: '0x' + '44'.repeat(32),
-      address: '0x' + 'cd'.repeat(20),
+      publicKeyX: `0x${'33'.repeat(32)}`,
+      publicKeyY: `0x${'44'.repeat(32)}`,
+      address: `0x${'cd'.repeat(20)}`,
     })
 
     expect(second.saved).toBe(false)
@@ -71,12 +59,14 @@ describe('wallets', () => {
     const db = await createTestDatabase()
     await saveWallet(db, { passkeyId: 'passkey-1', publicKeyX: x, publicKeyY: y, address })
 
-    const error = await saveWallet(db, {
-      passkeyId: 'passkey-2',
-      publicKeyX: x,
-      publicKeyY: y,
-      address,
-    }).catch((e: unknown) => e)
+    const error = await rejectionOf(
+      saveWallet(db, {
+        passkeyId: 'passkey-2',
+        publicKeyX: x,
+        publicKeyY: y,
+        address,
+      }),
+    )
 
     expect(pgCode(error)).toBe('23505')
   })
@@ -87,16 +77,18 @@ describe('wallets', () => {
       passkeyId: 'passkey-1',
       publicKeyX: x,
       publicKeyY: y,
-      address: '0x' + 'AB'.repeat(20),
+      address: `0x${'AB'.repeat(20)}`,
     })
     expect(first.wallet.address).toBe(address)
 
-    const error = await saveWallet(db, {
-      passkeyId: 'passkey-2',
-      publicKeyX: x,
-      publicKeyY: y,
-      address: '0x' + 'AB'.repeat(20),
-    }).catch((e: unknown) => e)
+    const error = await rejectionOf(
+      saveWallet(db, {
+        passkeyId: 'passkey-2',
+        publicKeyX: x,
+        publicKeyY: y,
+        address: `0x${'AB'.repeat(20)}`,
+      }),
+    )
 
     expect(pgCode(error)).toBe('23505')
   })
@@ -104,12 +96,14 @@ describe('wallets', () => {
   it('rejects a public key X that is not 32 bytes of hex', async () => {
     const db = await createTestDatabase()
 
-    const error = await saveWallet(db, {
-      passkeyId: 'passkey-1',
-      publicKeyX: '0x1234',
-      publicKeyY: y,
-      address,
-    }).catch((e: unknown) => e)
+    const error = await rejectionOf(
+      saveWallet(db, {
+        passkeyId: 'passkey-1',
+        publicKeyX: '0x1234',
+        publicKeyY: y,
+        address,
+      }),
+    )
 
     expect(pgCode(error)).toBe('23514')
     expect(pgConstraint(error)).toBe('public_key_x_format')
@@ -118,12 +112,14 @@ describe('wallets', () => {
   it('rejects a public key Y that is not 32 bytes of hex', async () => {
     const db = await createTestDatabase()
 
-    const error = await saveWallet(db, {
-      passkeyId: 'passkey-1',
-      publicKeyX: x,
-      publicKeyY: '0x1234',
-      address,
-    }).catch((e: unknown) => e)
+    const error = await rejectionOf(
+      saveWallet(db, {
+        passkeyId: 'passkey-1',
+        publicKeyX: x,
+        publicKeyY: '0x1234',
+        address,
+      }),
+    )
 
     expect(pgCode(error)).toBe('23514')
     expect(pgConstraint(error)).toBe('public_key_y_format')
@@ -132,12 +128,14 @@ describe('wallets', () => {
   it('rejects an address that is not 20 bytes of hex', async () => {
     const db = await createTestDatabase()
 
-    const error = await saveWallet(db, {
-      passkeyId: 'passkey-1',
-      publicKeyX: x,
-      publicKeyY: y,
-      address: '0x1234',
-    }).catch((e: unknown) => e)
+    const error = await rejectionOf(
+      saveWallet(db, {
+        passkeyId: 'passkey-1',
+        publicKeyX: x,
+        publicKeyY: y,
+        address: '0x1234',
+      }),
+    )
 
     expect(pgCode(error)).toBe('23514')
     expect(pgConstraint(error)).toBe('address_format')
@@ -148,17 +146,17 @@ describe('wallets', () => {
 
     const result = await saveWallet(db, {
       passkeyId: 'passkey-1',
-      publicKeyX: '0x' + 'AA'.repeat(32),
-      publicKeyY: '0x' + 'BB'.repeat(32),
+      publicKeyX: `0x${'AA'.repeat(32)}`,
+      publicKeyY: `0x${'BB'.repeat(32)}`,
       address,
     })
 
-    expect(result.wallet.publicKeyX).toBe('0x' + 'aa'.repeat(32))
-    expect(result.wallet.publicKeyY).toBe('0x' + 'bb'.repeat(32))
+    expect(result.wallet.publicKeyX).toBe(`0x${'aa'.repeat(32)}`)
+    expect(result.wallet.publicKeyY).toBe(`0x${'bb'.repeat(32)}`)
 
     const found = await findWallet(db, 'passkey-1')
-    expect(found?.publicKeyX).toBe('0x' + 'aa'.repeat(32))
-    expect(found?.publicKeyY).toBe('0x' + 'bb'.repeat(32))
+    expect(found?.publicKeyX).toBe(`0x${'aa'.repeat(32)}`)
+    expect(found?.publicKeyY).toBe(`0x${'bb'.repeat(32)}`)
   })
 
   it('returns undefined for an unknown passkey ID', async () => {

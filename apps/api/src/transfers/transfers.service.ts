@@ -7,22 +7,18 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import {
-  buildOperation,
-  decodeTransfer,
   ENTRY_POINT_ADDRESS,
-  encodeInitData,
   getOperationHash,
   verifyOperationSignature,
 } from '@passkey-wallet/shared'
-import { type Address, type Hex, zeroAddress } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
-import { z } from 'zod'
 import {
   BundlerService,
   BundlerUnreachableError,
   type JsonRpcResponse,
 } from '../bundler/bundler.service.ts'
-import { ChainService } from '../chain/chain.service.ts'
+import { isValidationRefusal } from '../bundler/json-rpc.ts'
+import { ChainService, readChain } from '../chain/chain.service.ts'
 import type { Database } from '../db/client.ts'
 import { DATABASE } from '../db/database.token.ts'
 import { isUniqueViolation } from '../db/errors.ts'
@@ -37,122 +33,47 @@ import {
   markLateReverted,
   markLateSucceeded,
   markSucceeded,
+  type PendingTransferInput,
 } from '../db/transfers.ts'
 import { findWalletByAddress } from '../db/wallets.ts'
+import { isPlainTransfer, publicKeyOf, toOperation } from './operation.ts'
+import { type Receipt, type ReceiptAnswer, toReceiptAnswer, UNCLEAR_RECEIPT } from './receipts.ts'
+import { type TransferView, toView } from './transfer-view.ts'
 import type { RpcOperation } from './transfers.schemas.ts'
 
-export const OPEN_TRANSFER_MESSAGE = 'This wallet already has a transfer in progress'
+const UNKNOWN_WALLET_MESSAGE = 'No wallet has this address'
+const UNKNOWN_TRANSFER_MESSAGE = 'No transfer has this hash'
+const OPEN_TRANSFER_MESSAGE = 'This wallet already has a transfer in progress'
 const NONCE_MESSAGE = 'The nonce is not current'
 const PLAIN_TRANSFER_MESSAGE = 'Only a plain ETH transfer built by this app is accepted'
 const SIGNATURE_MESSAGE = 'The passkey signature is not valid'
 const REVERTED_MESSAGE = 'The transfer was executed but reverted'
+const UNCLEAR_RECEIPT_MESSAGE = 'The bundler did not answer clearly, try again later'
 const EARLIER_WENT_THROUGH_MESSAGE =
   'An earlier transfer from this wallet went through; check its status before sending again'
-const ETHERSCAN_TRANSACTION_URL = 'https://sepolia.etherscan.io/tx/'
 
-// What the page sees about a transfer. Only what really happened is ever shown.
-export type TransferView = {
-  hash: string
-  status: string
-  transactionHash?: string
-  etherscanUrl?: string
-  failureReason?: string
+// How a POST /transfers ended. The controller turns it into the HTTP status.
+// - pending: saved and handed to the bundler, or we cannot tell whether the bundler took it.
+// - known: this signed operation was saved before. Nothing is sent again.
+// - refused: the bundler's validation refused it. Nothing was sent, and the wallet is free again.
+export type SendOutcome = 'pending' | 'known' | 'refused'
+export type SendResult = { outcome: SendOutcome; transfer: TransferView }
+
+function result(outcome: SendOutcome, transfer: Transfer): SendResult {
+  return { outcome, transfer: toView(transfer) }
 }
 
-export type SendResult = { httpStatus: 200 | 202 | 422; body: TransferView }
-
-const receiptSchema = z.object({
-  userOpHash: z.string(),
-  success: z.boolean(),
-  receipt: z.object({ transactionHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }),
-})
-
-type Receipt = { success: boolean; transactionHash: string }
-
-function toReceipt(data: z.infer<typeof receiptSchema>): Receipt {
-  return { success: data.success, transactionHash: data.receipt.transactionHash.toLowerCase() }
+// A failed transfer with no transaction hash: the bundler refused it, but it may still have gone
+// through. Its receipt is still looked for.
+function isFailedWithoutReceipt(transfer: Transfer): boolean {
+  return transfer.status === 'failed' && !transfer.transactionHash
 }
 
-// The bundler's error codes for a refusal by ERC-4337 validation: it checked the operation and
-// did not take it. Every other error code may mean the operation is in its pool, so it is pending.
-function isValidationRefusal(code: number): boolean {
-  return (code >= -32508 && code <= -32500) || code === -32521 || code === -32602
-}
-
-// The fields that the wallet's signed operation must carry exactly as a plain transfer does.
-const COMPARED_FIELDS = [
-  'sender',
-  'nonce',
-  'callData',
-  'callGasLimit',
-  'verificationGasLimit',
-  'preVerificationGas',
-  'maxFeePerGas',
-  'maxPriorityFeePerGas',
-  'factory',
-  'factoryData',
-] as const
-
-function toView(transfer: Transfer): TransferView {
-  const view: TransferView = { hash: transfer.hash, status: transfer.status }
-  if (transfer.transactionHash) {
-    view.transactionHash = transfer.transactionHash
-    view.etherscanUrl = ETHERSCAN_TRANSACTION_URL + transfer.transactionHash
-  }
-  if (transfer.failureReason) view.failureReason = transfer.failureReason
-  return view
-}
-
-function toOperation(rpc: RpcOperation): UserOperation<'0.9'> {
-  const operation: UserOperation<'0.9'> = {
-    sender: rpc.sender as Address,
-    nonce: BigInt(rpc.nonce),
-    callData: rpc.callData as Hex,
-    callGasLimit: BigInt(rpc.callGasLimit),
-    verificationGasLimit: BigInt(rpc.verificationGasLimit),
-    preVerificationGas: BigInt(rpc.preVerificationGas),
-    maxFeePerGas: BigInt(rpc.maxFeePerGas),
-    maxPriorityFeePerGas: BigInt(rpc.maxPriorityFeePerGas),
-    signature: rpc.signature as Hex,
-  }
-  if (rpc.factory !== undefined && rpc.factoryData !== undefined) {
-    operation.factory = rpc.factory as Address
-    operation.factoryData = rpc.factoryData as Hex
-  }
-  return operation
-}
-
-function lowerCase(value: unknown): unknown {
-  return typeof value === 'string' ? value.toLowerCase() : value
-}
-
-// True only when the operation is one plain ETH transfer, built the way this app builds it. The
-// operation is rebuilt from what it says, and every field except the signature must match.
-function isPlainTransfer(operation: UserOperation<'0.9'>, wallet: Wallet): boolean {
-  const call = decodeTransfer(operation.callData)
-  if (!call || call.value === 0n || call.to === zeroAddress) return false
-
-  const rebuilt = buildOperation({
-    sender: operation.sender,
-    nonce: operation.nonce,
-    to: call.to,
-    value: call.value,
-    gas: {
-      callGasLimit: operation.callGasLimit,
-      verificationGasLimit: operation.verificationGasLimit,
-      preVerificationGas: operation.preVerificationGas,
-    },
-    fees: {
-      maxFeePerGas: operation.maxFeePerGas,
-      maxPriorityFeePerGas: operation.maxPriorityFeePerGas,
-    },
-    deploy:
-      operation.factory !== undefined
-        ? { initData: encodeInitData(wallet.publicKeyX as Hex, wallet.publicKeyY as Hex) }
-        : undefined,
-  })
-
-  return COMPARED_FIELDS.every((field) => lowerCase(operation[field]) === lowerCase(rebuilt[field]))
+// A status that a receipt can no longer change.
+function isFinal(transfer: Transfer): boolean {
+  return (
+    transfer.status === 'succeeded' || (transfer.status === 'failed' && !!transfer.transactionHash)
+  )
 }
 
 @Injectable()
@@ -178,15 +99,36 @@ export class TransfersService {
     const hash = getOperationHash(operation)
 
     const existing = await findTransfer(this.db, hash)
-    if (existing) return { httpStatus: 200, body: toView(existing) }
+    if (existing) return result('known', existing)
 
+    const wallet = await this.checkSendable(operation)
+    const input = { hash, sender: wallet.address, nonce: operation.nonce, operation: rpc }
+    await this.checkEarlierRefusals(input)
+
+    const saved = await this.savePending(input)
+    if (saved.byEarlierCopy) return result('known', saved.transfer)
+    return this.deliver(saved.transfer, rpc)
+  }
+
+  // Reads what really happened from the bundler's receipt. Anything the bundler does not confirm
+  // leaves the stored status as it is.
+  async find(hash: string): Promise<TransferView> {
+    const stored = await findTransfer(this.db, hash.toLowerCase())
+    if (!stored) throw new NotFoundException(UNKNOWN_TRANSFER_MESSAGE)
+    if (isFinal(stored)) return toView(stored)
+    return toView(await this.refreshFromReceipt(stored))
+  }
+
+  // The API checks of section 6 of the system design, in this order: a known wallet, a plain
+  // transfer, a valid signature, no open transfer, the current nonce. Each failure throws the HTTP
+  // error that the page sees.
+  private async checkSendable(operation: UserOperation<'0.9'>): Promise<Wallet> {
     const wallet = await findWalletByAddress(this.db, operation.sender)
-    if (!wallet) throw new NotFoundException('No wallet has this address')
+    if (!wallet) throw new NotFoundException(UNKNOWN_WALLET_MESSAGE)
 
     if (!isPlainTransfer(operation, wallet)) throw new BadRequestException(PLAIN_TRANSFER_MESSAGE)
 
-    const publicKey = { x: wallet.publicKeyX as Hex, y: wallet.publicKeyY as Hex }
-    if (!verifyOperationSignature(operation, publicKey)) {
+    if (!verifyOperationSignature(operation, publicKeyOf(wallet))) {
       throw new BadRequestException(SIGNATURE_MESSAGE)
     }
 
@@ -194,40 +136,25 @@ export class TransfersService {
       throw new ConflictException(OPEN_TRANSFER_MESSAGE)
     }
 
-    if ((await this.nonceOf(operation.sender)) !== operation.nonce) {
-      throw new ConflictException(NONCE_MESSAGE)
-    }
+    const nonce = await readChain(() => this.chain.getNonce(operation.sender))
+    if (nonce !== operation.nonce) throw new ConflictException(NONCE_MESSAGE)
 
-    await this.checkEarlierRefusals(wallet.address, operation.nonce, hash, rpc)
-
-    let transfer: Transfer
-    try {
-      transfer = await insertPendingTransfer(this.db, {
-        hash,
-        sender: wallet.address,
-        nonce: operation.nonce,
-        operation: rpc,
-      })
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error
-      // Another request raced past the checks above. The same operation gets what is stored. A
-      // different one loses to the open transfer.
-      const stored = await findTransfer(this.db, hash)
-      if (stored) return { httpStatus: 200, body: toView(stored) }
-      throw new ConflictException(OPEN_TRANSFER_MESSAGE)
-    }
-
-    return this.deliver(transfer, rpc)
+    return wallet
   }
 
-  // Reads what really happened from the bundler's receipt. Anything the bundler does not confirm
-  // leaves the stored status as it is.
-  async find(hash: string): Promise<TransferView> {
-    const stored = await findTransfer(this.db, hash.toLowerCase())
-    if (!stored) throw new NotFoundException('No transfer has this hash')
-    if (stored.status === 'succeeded') return toView(stored)
-    if (stored.status === 'failed' && stored.transactionHash) return toView(stored)
-    return toView(await this.refreshFromReceipt(stored))
+  // Saves the transfer as pending. If another request raced past the checks and saved first, the
+  // same operation gets what is stored, and a different one loses to the open transfer.
+  private async savePending(
+    input: PendingTransferInput,
+  ): Promise<{ transfer: Transfer; byEarlierCopy: boolean }> {
+    try {
+      return { transfer: await insertPendingTransfer(this.db, input), byEarlierCopy: false }
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
+      const stored = await findTransfer(this.db, input.hash)
+      if (stored) return { transfer: stored, byEarlierCopy: true }
+      throw new ConflictException(OPEN_TRANSFER_MESSAGE)
+    }
   }
 
   private async deliver(transfer: Transfer, rpc: RpcOperation): Promise<SendResult> {
@@ -237,31 +164,34 @@ export class TransfersService {
     } catch (error) {
       if (!(error instanceof BundlerUnreachableError)) throw error
       // We do not know whether the bundler took it. It stays pending, and is not sent again.
-      return { httpStatus: 202, body: toView(transfer) }
+      return result('pending', transfer)
     }
 
-    if ('error' in answer) {
-      // Any other error code may mean the bundler took the operation, so it stays pending.
-      if (!isValidationRefusal(answer.error.code))
-        return { httpStatus: 202, body: toView(transfer) }
-      // A validation refusal means the bundler did not take it. The wallet is free again.
-      const failed = await markFailed(this.db, transfer.hash, answer.error.message)
-      return { httpStatus: 422, body: toView(failed ?? (await this.reread(this.db, transfer))) }
+    // Any answer but a validation refusal may mean the bundler took the operation: it stays pending.
+    if (!('error' in answer) || !isValidationRefusal(answer.error.code)) {
+      return result('pending', transfer)
     }
 
-    return { httpStatus: 202, body: toView(transfer) }
+    // A validation refusal means the bundler did not take it. The wallet is free again.
+    const failed = await markFailed(this.db, transfer.hash, answer.error.message)
+    return result('refused', failed ?? (await this.reread(this.db, transfer)))
   }
 
-  // Asks the bundler for the receipt of one operation. Undefined when there is none, when the
-  // answer is malformed, or when the receipt is for another operation. Throws when the bundler
-  // cannot be reached.
-  private async receiptOf(hash: string): Promise<Receipt | undefined> {
-    const answer = await this.bundler.request('eth_getUserOperationReceipt', [hash])
-    if (!('result' in answer) || answer.result === null) return undefined
-    const parsed = receiptSchema.safeParse(answer.result)
-    if (!parsed.success) return undefined
-    if (parsed.data.userOpHash.toLowerCase() !== hash) return undefined
-    return toReceipt(parsed.data)
+  // Asks the bundler for the receipt of one operation. Never throws: no answer is "unclear".
+  private async askForReceipt(hash: string): Promise<ReceiptAnswer> {
+    try {
+      const answer = await this.bundler.request('eth_getUserOperationReceipt', [hash])
+      return toReceiptAnswer(answer, hash)
+    } catch {
+      return UNCLEAR_RECEIPT
+    }
+  }
+
+  // Reads what really happened for a pending transfer, or a failed one with no receipt yet. Anything
+  // the bundler does not confirm leaves the stored row as it is.
+  private async refreshFromReceipt(stored: Transfer): Promise<Transfer> {
+    const answer = await this.askForReceipt(stored.hash)
+    return answer.kind === 'receipt' ? this.recordReceipt(this.db, stored, answer.receipt) : stored
   }
 
   // Records a receipt on a pending transfer, or on a failed one that has no receipt yet. Any other
@@ -277,7 +207,7 @@ export class TransfersService {
       updated = success
         ? await markSucceeded(executor, stored.hash, transactionHash)
         : await markFailed(executor, stored.hash, REVERTED_MESSAGE, transactionHash)
-    } else if (stored.status === 'failed' && !stored.transactionHash) {
+    } else if (isFailedWithoutReceipt(stored)) {
       updated = success
         ? await markLateSucceeded(executor, stored.hash, transactionHash)
         : await markLateReverted(executor, stored.hash, transactionHash, REVERTED_MESSAGE)
@@ -287,80 +217,47 @@ export class TransfersService {
     return updated ?? (await this.reread(executor, stored))
   }
 
-  // Reads what really happened for a pending transfer, or a failed one with no receipt yet. Anything
-  // the bundler does not confirm leaves the stored row as it is.
-  private async refreshFromReceipt(stored: Transfer): Promise<Transfer> {
-    let receipt: Receipt | undefined
-    try {
-      receipt = await this.receiptOf(stored.hash)
-    } catch {
-      // The bundler is down or refused the question. The stored status is still the truth we have.
-      return stored
-    }
-    return receipt ? this.recordReceipt(this.db, stored, receipt) : stored
-  }
-
   // A refused transfer may still be in the bundler's pool. Before a new transfer is saved, each
   // failed transfer of this wallet with no receipt, and a nonce below the new one, is checked. The
   // answer must be clear: no receipt, or a receipt for that exact operation. If one has a receipt,
   // it went through: the new transfer is stored as refused, so it can never be sent, and it is
   // refused. Any other answer means we cannot tell, so the new transfer waits (503).
-  private async checkEarlierRefusals(
-    sender: string,
-    nonce: bigint,
-    hash: string,
-    rpc: RpcOperation,
-  ): Promise<void> {
-    const earlier = (await findFailedWithoutReceipt(this.db, sender)).filter(
-      (transfer) => BigInt(transfer.nonce) < nonce,
+  private async checkEarlierRefusals(input: PendingTransferInput): Promise<void> {
+    const earlier = (await findFailedWithoutReceipt(this.db, input.sender)).filter(
+      (transfer) => BigInt(transfer.nonce) < input.nonce,
     )
     for (const transfer of earlier) {
       const receipt = await this.clearReceiptOf(transfer.hash)
       if (!receipt) continue
-      // The receipt and the refused transfer are saved together, or not at all. A failed save must
-      // leave the earlier transfer unchanged, so that a retry is refused the same way.
-      try {
-        await this.db.transaction(async (tx) => {
-          await this.recordReceipt(tx, transfer, receipt)
-          await insertRefusedTransfer(tx, {
-            hash,
-            sender,
-            nonce,
-            operation: rpc,
-            reason: EARLIER_WENT_THROUGH_MESSAGE,
-          })
-        })
-      } catch (error) {
-        // A copy of this request saved the refusal first. It also recorded the same receipt.
-        if (!isUniqueViolation(error)) throw error
-      }
+      await this.storeRefusal(transfer, receipt, input)
       throw new ConflictException(EARLIER_WENT_THROUGH_MESSAGE)
     }
   }
 
-  // Asks for a receipt and accepts only two answers: no receipt, or a receipt for this operation.
-  // Any other answer, or no answer, gives 503 and changes nothing.
+  // Accepts only two answers: no receipt, or a receipt for this operation. Any other answer, or no
+  // answer, gives 503 and changes nothing.
   private async clearReceiptOf(hash: string): Promise<Receipt | undefined> {
-    const unclear = () =>
-      new ServiceUnavailableException('The bundler did not answer clearly, try again later')
-    let answer: JsonRpcResponse
-    try {
-      answer = await this.bundler.request('eth_getUserOperationReceipt', [hash])
-    } catch {
-      throw unclear()
-    }
-    if ('error' in answer) throw unclear()
-    if (answer.result === null) return undefined
-    const parsed = receiptSchema.safeParse(answer.result)
-    if (!parsed.success || parsed.data.userOpHash.toLowerCase() !== hash) throw unclear()
-    return toReceipt(parsed.data)
+    const answer = await this.askForReceipt(hash)
+    if (answer.kind === 'unclear') throw new ServiceUnavailableException(UNCLEAR_RECEIPT_MESSAGE)
+    return answer.kind === 'receipt' ? answer.receipt : undefined
   }
 
-  private async nonceOf(sender: Address): Promise<bigint> {
+  // The receipt of the earlier transfer and the refused new transfer are saved together, or not at
+  // all. A failed save must leave the earlier transfer unchanged, so that a retry is refused the
+  // same way.
+  private async storeRefusal(
+    earlier: Transfer,
+    receipt: Receipt,
+    input: PendingTransferInput,
+  ): Promise<void> {
     try {
-      return await this.chain.getNonce(sender)
-    } catch {
-      throw new ServiceUnavailableException('The chain could not be reached, try again later')
+      await this.db.transaction(async (tx) => {
+        await this.recordReceipt(tx, earlier, receipt)
+        await insertRefusedTransfer(tx, { ...input, reason: EARLIER_WENT_THROUGH_MESSAGE })
+      })
+    } catch (error) {
+      // A copy of this request saved the refusal first. It also recorded the same receipt.
+      if (!isUniqueViolation(error)) throw error
     }
   }
 

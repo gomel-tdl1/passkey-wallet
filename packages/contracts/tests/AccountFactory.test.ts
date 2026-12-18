@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { encodeFunctionData, pad, toHex } from 'viem'
+import { encodeInitData } from '@passkey-wallet/shared'
+import { pad, toHex } from 'viem'
 import { createPasskey } from './helpers/passkey.ts'
 import { createWallet, setup } from './helpers/setup.ts'
 
@@ -80,11 +81,7 @@ test('does not let anyone initialize a wallet again', async () => {
 test('refuses an invalid public key', async () => {
   const context = await setup()
   // (1, 2) is not a point on the P-256 curve.
-  const initData = encodeFunctionData({
-    abi: context.implementation.abi,
-    functionName: 'initializeWebAuthn',
-    args: [pad(toHex(1n), { size: 32 }), pad(toHex(2n), { size: 32 })],
-  })
+  const initData = encodeInitData(pad(toHex(1n), { size: 32 }), pad(toHex(2n), { size: 32 }))
 
   await context.viem.assertions.revertWithCustomError(
     context.factory.write.cloneAndInitialize([initData]),

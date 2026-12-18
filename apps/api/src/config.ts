@@ -1,11 +1,14 @@
 import { z } from 'zod'
 
+const DEFAULT_API_PORT = 3001
+const MAX_PORT = 65_535
+
 // The settings the API needs. Values are never printed, only the names of settings that are wrong.
 const settingsSchema = z.object({
   DATABASE_URL: z.url(),
   SEPOLIA_RPC_URL: z.url(),
   BUNDLER_URL: z.url(),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  API_PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_API_PORT),
 })
 
 export type Config = {
