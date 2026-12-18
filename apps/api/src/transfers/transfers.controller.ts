@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Res } from '@nestjs/common'
+import { Body, Controller, Get, HttpStatus, Inject, Param, Post, Res } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import type { StatusSetter } from '../common/http.ts'
 import { perMinute, TRANSFERS_PER_MINUTE } from '../common/rate-limits.ts'
@@ -7,7 +7,13 @@ import {
   sendTransferSchema,
   transferHashSchema,
 } from './transfers.schemas.ts'
-import { TransfersService } from './transfers.service.ts'
+import { type SendOutcome, TransfersService } from './transfers.service.ts'
+
+const HTTP_STATUS_OF: Record<SendOutcome, HttpStatus> = {
+  pending: HttpStatus.ACCEPTED,
+  known: HttpStatus.OK,
+  refused: HttpStatus.UNPROCESSABLE_ENTITY,
+}
 
 @Controller('transfers')
 export class TransfersController {
@@ -17,16 +23,15 @@ export class TransfersController {
     this.transfers = transfers
   }
 
-  // 202 when the bundler took it, 200 for a transfer that was already sent, 422 when it refused.
   @Post()
   @Throttle(perMinute(TRANSFERS_PER_MINUTE))
   async send(
     @Body({ schema: sendTransferSchema }) body: SendTransferInput,
     @Res({ passthrough: true }) response: StatusSetter,
   ) {
-    const result = await this.transfers.send(body.operation)
-    response.status(result.httpStatus)
-    return result.body
+    const { outcome, transfer } = await this.transfers.send(body.operation)
+    response.status(HTTP_STATUS_OF[outcome])
+    return transfer
   }
 
   @Get(':hash')
