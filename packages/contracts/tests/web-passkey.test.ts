@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { buildOperation, encodeInitData } from '@passkey-wallet/shared'
 import { TEST_GAS_AND_FEES } from '@passkey-wallet/shared/testing'
-import { chromium, type Page, type Route } from '@playwright/test'
+import { type Browser, chromium, type Page, type Route } from '@playwright/test'
 import { type Hex, parseEther } from 'viem'
 import { createServer } from 'vite'
 import { type Context, createWallet, freshAddress, setup, submit } from './helpers/setup.ts'
@@ -84,9 +84,13 @@ async function fakeApi(context: Context) {
 
 test('a wallet created and opened in Chrome signs an operation that the local EntryPoint accepts', async () => {
   const context = await setup()
-  const app = await startWebApp()
-  const browser = await chromium.launch()
+  // Vite and the browser are closed only if they started, so a failed start cannot leave a server
+  // running and hang the run.
+  let app: Awaited<ReturnType<typeof startWebApp>> | undefined
+  let browser: Browser | undefined
   try {
+    app = await startWebApp()
+    browser = await chromium.launch()
     const page = await browser.newPage()
     const api = await fakeApi(context)
     // Only the API's own paths. The app's source folder also has an api/ folder, which must load.
@@ -137,7 +141,7 @@ test('a wallet created and opened in Chrome signs an operation that the local En
     assert.equal(outcome.success, true)
     assert.equal(await context.publicClient.getBalance({ address: recipient }), PAYMENT)
   } finally {
-    await browser.close()
-    await app.close()
+    await browser?.close()
+    await app?.close()
   }
 })
