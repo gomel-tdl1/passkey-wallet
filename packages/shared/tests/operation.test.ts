@@ -20,6 +20,7 @@ import {
   type OperationInput,
   SPONSORSHIP_ENABLED,
 } from '../src/operation.ts'
+import { TEST_GAS_AND_FEES } from './helpers/testing.ts'
 
 const sender = '0x00000000000000000000000000000000000000aa'
 const recipient = '0x00000000000000000000000000000000000000bb'
@@ -31,9 +32,23 @@ const input: OperationInput = {
   nonce: 7n,
   to: recipient,
   value: 10n ** 16n,
-  gas: { callGasLimit: 300000n, verificationGasLimit: 1000000n, preVerificationGas: 100000n },
-  fees: { maxFeePerGas: 2_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n },
+  ...TEST_GAS_AND_FEES,
 }
+
+// The execute() batch layout, written out here so the tests do not trust the code they check.
+const CALL_LIST_LAYOUT = [
+  {
+    type: 'tuple[]',
+    components: [
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'data', type: 'bytes' },
+    ],
+  },
+] as const
+
+// ERC-7579 batch mode: call type 0x01 in the first byte, the rest zero.
+const BATCH_MODE = pad('0x01', { dir: 'right', size: 32 })
 
 describe('buildOperation', () => {
   it('copies the sender, nonce, gas and fees, with an empty signature', () => {
@@ -58,21 +73,9 @@ describe('buildOperation', () => {
 
     expect(functionName).toBe('execute')
     const [mode, executionData] = args as [`0x${string}`, `0x${string}`]
-    expect(mode).toBe(pad('0x01', { dir: 'right', size: 32 }))
+    expect(mode).toBe(BATCH_MODE)
 
-    const [calls] = decodeAbiParameters(
-      [
-        {
-          type: 'tuple[]',
-          components: [
-            { name: 'to', type: 'address' },
-            { name: 'value', type: 'uint256' },
-            { name: 'data', type: 'bytes' },
-          ],
-        },
-      ],
-      executionData,
-    )
+    const [calls] = decodeAbiParameters(CALL_LIST_LAYOUT, executionData)
     expect(calls).toEqual([{ to: recipient, value: 10n ** 16n, data: '0x' }])
   })
 
@@ -141,24 +144,11 @@ describe('decodeTransfer', () => {
 
   // Builds execute() calldata for any list of calls, so tests can make batches we never build.
   function executeWith(calls: { to: Hex; value: bigint; data: Hex }[]): Hex {
-    const executionData = encodeAbiParameters(
-      [
-        {
-          type: 'tuple[]',
-          components: [
-            { name: 'to', type: 'address' },
-            { name: 'value', type: 'uint256' },
-            { name: 'data', type: 'bytes' },
-          ],
-        },
-      ],
-      [calls],
-    )
-    const mode = pad('0x01', { dir: 'right', size: 32 })
+    const executionData = encodeAbiParameters(CALL_LIST_LAYOUT, [calls])
     return encodeFunctionData({
       abi: passkeyWalletAbi,
       functionName: 'execute',
-      args: [mode, executionData],
+      args: [BATCH_MODE, executionData],
     })
   }
 
