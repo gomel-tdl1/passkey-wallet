@@ -1,7 +1,7 @@
 import { WebAuthnP256 } from 'ox'
 import { pad, toHex } from 'viem'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPasskey, isPasskeySupported } from '../../src/passkey/index.ts'
+import { createPasskey, isPasskeyCancelled, isPasskeySupported } from '../../src/passkey/index.ts'
 
 vi.mock('ox', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ox')>()
@@ -84,5 +84,27 @@ describe('createPasskey', () => {
       publicKeyX: pad(toHex(x), { size: 32 }),
       publicKeyY: pad(toHex(y), { size: 32 }),
     })
+  })
+})
+
+describe('isPasskeyCancelled', () => {
+  it('is true for the browser error that a closed or declined prompt gives', () => {
+    const declined = new DOMException('The operation was not allowed.', 'NotAllowedError')
+
+    expect(isPasskeyCancelled(declined)).toBe(true)
+  })
+
+  it('is true when ox wraps that error, which it does for every sign request', () => {
+    const declined = new DOMException('The operation was not allowed.', 'NotAllowedError')
+    const wrapped = new Error('Failed to request credential.', { cause: declined })
+
+    expect(isPasskeyCancelled(wrapped)).toBe(true)
+  })
+
+  it('is false for other errors', () => {
+    const other = new DOMException('The authenticator is missing.', 'InvalidStateError')
+
+    expect(isPasskeyCancelled(new Error('Failed', { cause: other }))).toBe(false)
+    expect(isPasskeyCancelled(new Error('Failed'))).toBe(false)
   })
 })
