@@ -107,3 +107,45 @@ it('shows an error and no address when the passkey ID is saved with another key'
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })
+
+it('goes back to the start when the visitor cancels the passkey prompt', async () => {
+  vi.mocked(createPasskey).mockRejectedValue(
+    new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'),
+  )
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Create a wallet' }))
+  await user.click(screen.getByRole('button', { name: 'I understand, create my passkey' }))
+
+  await screen.findByRole('button', { name: 'Create a wallet' })
+  expect(screen.queryByText(WARNING)).toBeNull()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('keeps the warning and says so when the passkey cannot be created', async () => {
+  vi.mocked(createPasskey).mockRejectedValue(new Error('The authenticator is missing'))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Create a wallet' }))
+  await user.click(screen.getByRole('button', { name: 'I understand, create my passkey' }))
+
+  await screen.findByText('The passkey could not be created. Try again.')
+  expect(screen.getByText(WARNING)).toBeTruthy()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('goes back to the start from the conflict message, which offers no retry', async () => {
+  fetchMock.mockResolvedValue(
+    jsonResponse(409, { message: 'This passkey ID is already saved with another key' }),
+  )
+  const user = userEvent.setup()
+  await confirmCreate(user)
+
+  await screen.findByText(/already saved with a different key/)
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+
+  await screen.findByRole('button', { name: 'Create a wallet' })
+  expect(screen.queryByText(/already saved with a different key/)).toBeNull()
+})
