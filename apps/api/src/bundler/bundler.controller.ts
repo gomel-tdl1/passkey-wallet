@@ -9,14 +9,13 @@ import type { Database } from '../db/client.ts'
 import { DATABASE } from '../db/database.token.ts'
 import { findWalletByAddress } from '../db/wallets.ts'
 import { BundlerService, BundlerUnreachableError } from './bundler.service.ts'
-
-const JSON_RPC_VERSION = '2.0'
-
-// JSON-RPC 2.0 error codes used here.
-const INVALID_REQUEST = -32600
-const METHOD_NOT_FOUND = -32601
-const INVALID_PARAMS = -32602
-const INTERNAL_ERROR = -32603
+import {
+  INTERNAL_ERROR,
+  INVALID_PARAMS,
+  INVALID_REQUEST,
+  JSON_RPC_VERSION,
+  METHOD_NOT_FOUND,
+} from './json-rpc.ts'
 
 const envelopeSchema = z.strictObject({
   jsonrpc: z.literal(JSON_RPC_VERSION),

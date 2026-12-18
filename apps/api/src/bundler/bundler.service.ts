@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { z } from 'zod'
 import { CONFIG, type Config } from '../config.ts'
+import { JSON_RPC_VERSION } from './json-rpc.ts'
 
 // What the bundler answered. An error from the bundler is an answer, not a failure of ours.
 export type JsonRpcResponse =
@@ -58,7 +59,7 @@ export class HttpBundlerService extends BundlerService {
       const response = await fetch(this.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: this.nextId++, method, params }),
+        body: JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: this.nextId++, method, params }),
         signal: AbortSignal.timeout(this.timeoutMs),
       })
       if (!response.ok) {
