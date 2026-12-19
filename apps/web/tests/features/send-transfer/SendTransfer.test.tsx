@@ -19,7 +19,8 @@ import { userEvent } from '@testing-library/user-event'
 import { parseEther } from 'viem'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QueryProvider } from '@/app/providers/QueryProvider.tsx'
-import { readBalance, readIsDeployed, readNonce } from '@/entities/wallet/index.ts'
+import { readBalance } from '@/entities/wallet/api/chainReads.ts'
+import { readIsDeployed, readNonce } from '@/entities/wallet/index.ts'
 import {
   QUOTE_MAX_AGE_MS,
   QUOTE_REFRESH_MS,
@@ -113,7 +114,7 @@ type User = ReturnType<typeof userEvent.setup>
 async function fillFormAndWaitForFee(user: User, amount = '0.01') {
   await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), amount)
-  await screen.findByText(new RegExp(`up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
   await waitFor(() => expect(isDisabled('Send')).toBe(false))
 }
 
@@ -186,7 +187,7 @@ it('explains not enough ETH from the amount alone when the fee cannot be worked 
   await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
 
-  const alert = await screen.findByRole('alert')
+  const alert = await screen.findByText(/Not enough ETH/)
   expect(alert.textContent).toContain('0.01 ETH')
   expect(alert.textContent).toContain('0.005 ETH')
   expect(signOperation).not.toHaveBeenCalled()
@@ -204,7 +205,7 @@ it('shows a plain message when the fee cannot be worked out, and Try again works
   options.estimateFails = false
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await screen.findByText(new RegExp(`up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
 })
 
 it('does not open the passkey prompt for a recipient that is not an address', async () => {

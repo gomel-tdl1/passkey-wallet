@@ -18,9 +18,7 @@ export const ESTIMATED_GAS = {
 // An answer from POST /api/transfers. 202 and 200 store the transfer with the given status (pending
 // by default). Any other status is refused with the message. A network failure is an Error.
 export type FakePostAnswer =
-  | { status: 202 | 200; view?: TransferView['status'] }
-  | { status: number; message?: string }
-  | Error
+  { status: number; message?: string; view?: TransferView['status'] } | Error
 
 export type FakeApiOptions = {
   postAnswers?: FakePostAnswer[]
