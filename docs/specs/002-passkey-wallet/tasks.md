@@ -113,6 +113,8 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-5b-web-fsd`
 
+- [x] **Done 2026-12-19:** merged in pull request #15.
+
 Added 2026-12-19 at the user's request: the folder names should say what a folder holds, and the
 layout should scale as the web app grows.
 
@@ -136,6 +138,10 @@ layout should scale as the web app grows.
 
 - Built in the Feature-Sliced layout from Task 5b: the features `fund-wallet` and `send-transfer`,
   with balance and transfer calls in `entities/`.
+- Chain reads (balance, nonce from the EntryPoint, whether the wallet has code) go from the page
+  straight to a public Sepolia RPC: `VITE_SEPOLIA_RPC_URL`, documented in `env.example`, with
+  viem's Sepolia default when it is not set. Vite puts this value into the page, so it must never
+  hold a paid key. Fees and gas come from `POST /bundler`; sending is `POST /transfers` only.
 - Fund: address, copy button, faucet links, balance that updates by itself, "Send" disabled while
   empty.
 - Send: recipient, amount, fee "paid by you", not enough ETH explained before the passkey prompt,

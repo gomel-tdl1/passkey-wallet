@@ -43,6 +43,8 @@ again with "Open my wallet".
    - **Open my wallet:** Face ID, then the page checks the signature against the saved public
      key before it opens the wallet.
    - Unsupported browser: a clear message, and no wallet is created.
+   - The page reads the balance, the nonce, and whether the wallet is deployed directly from a
+     public Sepolia RPC, not through our API. The API still checks the nonce before sending.
 5. **Learning page:** complete `passkeys.md` for the browser: creating and using a passkey,
    discoverable passkeys, user verification, the random user ID, and the `s` conversion.
 6. **`pnpm check`** also type-checks and tests `packages/shared`, `apps/api`, and `apps/web`.
@@ -82,4 +84,5 @@ again with "Open my wallet".
 | The page reaches the bundler only through the API | The design keeps the bundler key on the server, and the API can allow only our EntryPoint and wallets |
 | The API sends the operation in this spec, and the worker takes over in spec 004 | No Temporal yet, but the "one open transfer" rule already protects against double sending |
 | A browser test signs with Chrome's virtual passkey and checks the result against the local EntryPoint | Proves that a real browser signature, not only our test helper, passes the wallet's check |
+| The page reads balance, nonce, and deployment from a public Sepolia RPC (added 2026-12-19, chosen by the user) | Each visitor's browser spends its own share of the public RPC's limits, like a wallet such as MetaMask does, so these reads never count against our API's per-IP limits. A wrong or stale read cannot send twice: the API rechecks the nonce and refuses |
 | Postgres runs in Docker Compose already now | The server remembers wallets (design option B), and spec 005 reuses the same setup |
