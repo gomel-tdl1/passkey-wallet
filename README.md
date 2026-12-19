@@ -21,6 +21,9 @@ Passkeys work on `http://localhost`, so you do not need HTTPS for local runs.
 
 Run these commands in the repository root, in order.
 
+Running the wallet never needs the deployment key, so you do not need it.
+Never paste a key or the contents of `.env` into an issue, a log, or a chat.
+
 1. Install the dependencies:
 
    ```sh
@@ -113,6 +116,9 @@ uses your passkey.
 
 - **The API stops with "Invalid settings".** A setting is missing or not a valid URL. The message
   names the setting, but not its value. Check the root `.env`.
+- **The API uses a value from another project.** `--env-file` does not override a variable that is
+  already set in your shell, such as a `DATABASE_URL` exported by another project. Unset it with
+  `unset DATABASE_URL`, or open a fresh terminal.
 - **The API cannot reach Postgres, or migrations fail with a connection error.** Run
   `docker compose ps` and check that `postgres` is healthy. Check that `DATABASE_URL` has the
   same password as `POSTGRES_PASSWORD`. Postgres sets its password only when the volume is first

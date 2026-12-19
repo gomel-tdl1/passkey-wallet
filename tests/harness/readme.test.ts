@@ -1,13 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from 'vitest'
+import {
+  BUILT_IN_PNPM_COMMANDS,
+  documentsSetting,
+  parsePnpmCommands,
+} from '../helpers/readme-commands.ts'
 
 const projectRoot = resolve(import.meta.dirname, '../..')
 const readmePath = resolve(projectRoot, 'README.md')
 const workspaceFolders = ['apps', 'packages', 'labs']
-
-// pnpm commands that are built into pnpm, so they are not scripts in a package.json.
-const BUILT_IN_PNPM_COMMANDS = ['install', 'exec', 'dlx']
 
 type PackageJson = { name: string; scripts?: Record<string, string> }
 
@@ -35,15 +37,16 @@ function listSubfolders(folder: string): string[] {
   return readdirSync(path).map((name) => join(folder, name))
 }
 
-// "pnpm --filter <package> <script>" or "pnpm <script>", as written in the README.
+// "pnpm --filter <package> <script>" or "pnpm <script>", as written in the README's code.
 function pnpmMentions(readme: string): string[] {
-  const matches = readme.matchAll(/pnpm (?:--filter (\S+) )?([a-z][\w:-]*)/g)
-  const commands = [...matches].map(([, filter, script = '']) =>
-    filter === undefined ? script : `--filter ${filter} ${script}`,
-  )
-  return [...new Set(commands)].filter(
-    (command) => !BUILT_IN_PNPM_COMMANDS.includes(command.split(' ').pop() ?? ''),
-  )
+  const commands = parsePnpmCommands(readme)
+    .filter((command) => !BUILT_IN_PNPM_COMMANDS.includes(command.script))
+    .map((command) =>
+      command.filter === undefined
+        ? command.script
+        : `--filter ${command.filter} ${command.script}`,
+    )
+  return [...new Set(commands)]
 }
 
 function scriptExists(command: string): boolean {
@@ -74,7 +77,7 @@ test('there is a README at the root', () => {
 })
 
 test.each(envNames())('the README documents the %s setting', (name) => {
-  expect(readReadme()).toContain(name)
+  expect(documentsSetting(readReadme(), name)).toBe(true)
 })
 
 test.each(pnpmMentions(readReadme()))('the README command "pnpm %s" exists', (command) => {
