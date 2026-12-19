@@ -57,6 +57,18 @@ function rootPackage(): PackageJson {
   return JSON.parse(readFileSync(resolve(projectRoot, 'package.json'), 'utf8')) as PackageJson
 }
 
+test('the README says running the wallet never needs the deployment key', () => {
+  expect(readReadme()).toMatch(/deployment key/i)
+})
+
+test('the README warns not to paste a key or .env contents into an issue or log', () => {
+  expect(readReadme()).toMatch(/never paste/i)
+})
+
+test('the README says --env-file does not override variables already set in the shell', () => {
+  expect(readReadme()).toMatch(/already (exported|set)/i)
+})
+
 test('there is a README at the root', () => {
   expect(existsSync(readmePath)).toBe(true)
 })

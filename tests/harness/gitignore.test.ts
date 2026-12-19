@@ -14,12 +14,15 @@ function ignoreStatus(path: string): number | null {
   ).status
 }
 
-test.each(['.env', '.env.local', '.env.production', 'apps/api/.env.development.local'])(
-  'git ignores %s',
-  (path) => {
-    expect(ignoreStatus(path)).toBe(0)
-  },
-)
+test.each([
+  '.env',
+  '.env.local',
+  '.env.production',
+  'apps/api/.env.development.local',
+  'apps/web/.env',
+])('git ignores %s', (path) => {
+  expect(ignoreStatus(path)).toBe(0)
+})
 
 test.each(['env.example', 'apps/api/env.example'])('git does not ignore %s', (path) => {
   expect(ignoreStatus(path)).toBe(1)
