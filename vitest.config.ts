@@ -45,6 +45,7 @@ export default defineConfig({
           include: [`apps/web/tests/${testFile}`],
           exclude: excluded,
         },
+        resolve: { tsconfigPaths: true },
       },
     ],
   },

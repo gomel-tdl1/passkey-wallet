@@ -16,6 +16,8 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The '@/' imports of apps/web/src, as paths in tsconfig.json.
+  resolve: { tsconfigPaths: true },
   server: { proxy },
   preview: { proxy },
 })

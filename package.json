@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm lint && pnpm typecheck && pnpm check:tests && pnpm test",
+    "check": "pnpm lint && pnpm lint:fsd && pnpm typecheck && pnpm check:tests && pnpm test",
     "lint": "biome check .",
+    "lint:fsd": "pnpm --filter @passkey-wallet/web lint:fsd",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "check:tests": "node tools/check-test-placement.ts",
