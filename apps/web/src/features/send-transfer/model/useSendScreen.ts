@@ -60,6 +60,16 @@ export function useSendScreen(wallet: WalletRecord) {
   }
 }
 
+// The fee Send may sign, or the message the form shows instead. A failed fee gives no message here:
+// the fee block already says so, with Try again.
+type FeeGate = { ok: true; quote: TransferQuote } | { ok: false; message?: string }
+
+function feeGate(quote: QuoteState & { data?: TransferQuote }, now: number): FeeGate {
+  if (!quote.data) return { ok: false, message: quote.isError ? undefined : FEE_PENDING_MESSAGE }
+  if (isQuoteRecent(quote.dataUpdatedAt, now)) return { ok: true, quote: quote.data }
+  return { ok: false, message: quote.isError ? undefined : FEE_UPDATING_MESSAGE }
+}
+
 // Sends the form's transfer, or sets the message that says why it cannot be sent yet.
 function sendFromForm(
   form: ReturnType<typeof parseTransferForm>,
@@ -71,14 +81,13 @@ function sendFromForm(
     setFormMessage(form.message)
     return
   }
-  const blocked = blockedBecause(quote, Date.now())
-  if (blocked || !quote.data) {
-    // A failed fee is explained by the fee message with Try again, so the form repeats nothing.
-    setFormMessage(quote.isError ? undefined : blocked)
+  const gate = feeGate(quote, Date.now())
+  if (!gate.ok) {
+    setFormMessage(gate.message)
     return
   }
   setFormMessage(undefined)
-  void sending.send({ to: form.to, value: form.value }, quote.data)
+  void sending.send({ to: form.to, value: form.value }, gate.quote)
 }
 
 // The message when the wallet cannot pay the amount and the fee known so far. Undefined when it can.
@@ -96,15 +105,6 @@ type QuoteState = {
   data?: TransferQuote
   isError: boolean
   dataUpdatedAt: number
-}
-
-// The reason Send cannot run now, in the words the page shows. Undefined when a fee can be signed.
-// A fee that is too old is refused. If its refresh has failed, the page says so, rather than asking the
-// visitor to wait for an update that is not coming.
-function blockedBecause(quote: QuoteState, now: number): string | undefined {
-  if (!quote.data) return quote.isError ? QUOTE_FAILED_MESSAGE : FEE_PENDING_MESSAGE
-  if (isQuoteRecent(quote.dataUpdatedAt, now)) return undefined
-  return quote.isError ? QUOTE_FAILED_MESSAGE : FEE_UPDATING_MESSAGE
 }
 
 // The fee is labelled as the most it can cost, so the visitor never reads it as a fixed price.
