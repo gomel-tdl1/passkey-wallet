@@ -13,3 +13,17 @@ export const FACTORY_ADDRESS: Address = getAddress(deployed['PasskeyWalletModule
 export const IMPLEMENTATION_ADDRESS: Address = getAddress(
   deployed['PasskeyWalletModule#PasskeyWallet'],
 )
+
+// The EntryPoint's nonce key. The app uses only key 0, so its operations run one after another.
+export const NONCE_KEY = 0n
+
+// Etherscan's Sepolia site. The API and the page link transfers and wallets to it.
+export const ETHERSCAN_URL = 'https://sepolia.etherscan.io'
+
+export function etherscanTransactionUrl(hash: string): string {
+  return `${ETHERSCAN_URL}/tx/${hash}`
+}
+
+export function etherscanAddressUrl(address: string): string {
+  return `${ETHERSCAN_URL}/address/${address}`
+}
