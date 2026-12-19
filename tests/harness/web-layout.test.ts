@@ -9,5 +9,7 @@ const LAYERS = ['app', 'pages', 'features', 'entities', 'shared']
 const webSource = resolve(import.meta.dirname, '../../apps/web/src')
 
 test('apps/web/src holds only the Feature-Sliced layers at the top', () => {
-  expect(readdirSync(webSource).sort()).toEqual([...LAYERS].sort())
+  // Finder writes a hidden .DS_Store into any folder it opens. It is not part of the layout.
+  const visible = readdirSync(webSource).filter((name) => !name.startsWith('.'))
+  expect(visible.sort()).toEqual([...LAYERS].sort())
 })
