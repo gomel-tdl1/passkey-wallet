@@ -194,3 +194,51 @@ it.each([
   await screen.findByText(CHECK_FAILED_MESSAGE)
   expect(screen.queryByText(ADDRESS)).toBeNull()
 })
+
+// Whether a start-screen button is disabled. The buttons are native buttons, so the DOM says it.
+function isDisabled(name: string): boolean {
+  return (screen.getByRole('button', { name }) as HTMLButtonElement).disabled
+}
+
+it('shows no error after the visitor cancels the passkey prompt, once the button is enabled again', async () => {
+  vi.mocked(signChallenge).mockRejectedValue(
+    new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'),
+  )
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await waitFor(() => expect(signChallenge).toHaveBeenCalled())
+  await waitFor(() => expect(isDisabled('Open my wallet')).toBe(false))
+  expect(screen.queryByText(CHECK_FAILED_MESSAGE)).toBeNull()
+})
+
+it('disables both start buttons and shows the wait while the passkey prompt is open', async () => {
+  vi.mocked(signChallenge).mockReturnValue(new Promise<never>(() => {}))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByText('Waiting for your passkey…')
+  expect(isDisabled('Create a wallet')).toBe(true)
+  expect(isDisabled('Open my wallet')).toBe(true)
+})
+
+it('clears the old message when a new attempt starts', async () => {
+  const stored = newPasskey()
+  vi.mocked(signChallenge)
+    .mockImplementationOnce(signedBy(stored.privateKey))
+    .mockReturnValueOnce(new Promise<never>(() => {}))
+  fetchMock.mockResolvedValueOnce(jsonResponse(404, { message: 'No wallet has this passkey ID' }))
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+  await screen.findByText('This passkey has no wallet here')
+
+  await user.click(screen.getByRole('button', { name: 'Open my wallet' }))
+
+  await screen.findByText('Waiting for your passkey…')
+  expect(screen.queryByText('This passkey has no wallet here')).toBeNull()
+})
