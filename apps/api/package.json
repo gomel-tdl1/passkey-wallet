@@ -6,9 +6,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "start:local": "node --env-file-if-exists=../../.env dist/main.js",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate:local": "node --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs migrate"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
