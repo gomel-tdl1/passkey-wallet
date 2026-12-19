@@ -10,9 +10,10 @@ const PLACEHOLDER_SCALAR = 1n
 // Gas added to the bundler's estimate of verificationGasLimit. The bundler simulates with
 // estimationSignature, whose challenge is zero, so the wallet's check stops before the P-256 math
 // (OpenZeppelin compares the challenge first). packages/contracts/tests/estimate-padding.test.ts
-// measures on the local EntryPoint v0.9, to within a few gas: a real passkey signature costs about
-// 53,800 gas to validate, the placeholder about 43,300, and the placeholder with the real hash as its
-// challenge about 60,300. The largest gap is about 17,000, so the padding is 20,000.
+// measures whole-call gas of validateUserOp on the local EntryPoint v0.9. Those figures include the
+// base transaction cost and the calldata, so only the gaps matter: about 10,500 gas between a real
+// check and the stand-in, and about 17,000 between the real-challenge path and the stand-in. The
+// padding is 20,000, which covers the larger gap.
 export const VERIFICATION_GAS_PADDING = 20_000n
 
 // The signature the bundler sees while it estimates gas. Pimlico's docs ask for a signature that is

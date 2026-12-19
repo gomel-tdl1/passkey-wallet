@@ -40,7 +40,7 @@ export function useSendScreen(wallet: WalletRecord) {
     balance,
     quote.data?.maxFee,
   )
-  const feeFailed = form.ok && quote.isError && quote.data === undefined
+  const feeFailed = form.ok && quote.isError
 
   const onSend = () => sendFromForm(form, quote, sending, setFormMessage)
 
@@ -73,7 +73,8 @@ function sendFromForm(
   }
   const blocked = blockedBecause(quote, Date.now())
   if (blocked || !quote.data) {
-    setFormMessage(blocked)
+    // A failed fee is explained by the fee message with Try again, so the form repeats nothing.
+    setFormMessage(quote.isError ? undefined : blocked)
     return
   }
   setFormMessage(undefined)
@@ -94,15 +95,16 @@ function amountShortfall(
 type QuoteState = {
   data?: TransferQuote
   isError: boolean
-  isFetching: boolean
   dataUpdatedAt: number
 }
 
 // The reason Send cannot run now, in the words the page shows. Undefined when a fee can be signed.
+// A fee that is too old is refused. If its refresh has failed, the page says so, rather than asking the
+// visitor to wait for an update that is not coming.
 function blockedBecause(quote: QuoteState, now: number): string | undefined {
   if (!quote.data) return quote.isError ? QUOTE_FAILED_MESSAGE : FEE_PENDING_MESSAGE
-  if (quote.isFetching || !isQuoteRecent(quote.dataUpdatedAt, now)) return FEE_UPDATING_MESSAGE
-  return undefined
+  if (isQuoteRecent(quote.dataUpdatedAt, now)) return undefined
+  return quote.isError ? QUOTE_FAILED_MESSAGE : FEE_UPDATING_MESSAGE
 }
 
 // The fee is labelled as the most it can cost, so the visitor never reads it as a fixed price.

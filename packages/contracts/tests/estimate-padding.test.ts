@@ -51,6 +51,7 @@ async function validate(
   return { gas, result }
 }
 
+// Whole-call gas (base cost and calldata included): only the gaps between the paths matter.
 test('the padding covers the gap between the placeholder and a real passkey signature', async (t) => {
   const context = await setup()
   const passkey = createPasskey()
