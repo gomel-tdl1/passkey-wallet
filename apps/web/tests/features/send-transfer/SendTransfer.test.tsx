@@ -483,6 +483,28 @@ it('asks the bundler for a fresh fee on the refresh interval', async () => {
   expect(bundlerCallsOf(PRICE_METHOD)).toBe(before + 1)
 })
 
+it('shows the failure and Try again once the fee cannot be refreshed past its maximum age, and Try again works once the bundler answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const options: FakeApiOptions = {}
+  givenApi(options)
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  renderWallet()
+  await fillFormAndWaitForFee(user)
+  options.estimateFails = true
+  await vi.advanceTimersByTimeAsync(QUOTE_MAX_AGE_MS + QUOTE_REFRESH_MS)
+
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+
+  await screen.findByText(QUOTE_FAILED)
+  expect(signOperation).not.toHaveBeenCalled()
+
+  options.estimateFails = false
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(QUOTE_FAILED)).toBeNull())
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(signOperation).toHaveBeenCalledTimes(1))
+})
+
 it('refuses to sign with a fee that is older than the maximum age, and says so', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   givenApi({ bundlerAnswersBeforeHang: 2 })
