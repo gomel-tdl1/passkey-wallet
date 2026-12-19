@@ -97,10 +97,10 @@ This uses real passkeys and real test ETH on Sepolia. Use only a small amount.
    no recovery.
 2. Choose **I understand, create my passkey**. Approve the prompt with Face ID or Touch ID.
 3. Copy the wallet address from the wallet screen.
-4. Open **Fund your wallet**. It lists public Sepolia faucets. Each faucet has its own rules, and
+4. In the **Fund your wallet** section, use one of the faucet links. Each faucet has its own rules, and
    one may refuse you. Send test ETH to your address from one of them.
 5. Wait for the balance to show the new ETH. The balance updates by itself.
-6. Open **Send**. Enter a recipient address that you control, and a small amount such as 0.001 ETH.
+6. In the **Send** section, fill in Recipient and Amount (ETH). Use a recipient address that you control, and a small amount such as 0.001 ETH.
    The page shows the most the fee can cost.
 7. Choose **Send**, and approve with Face ID or Touch ID.
 8. Watch the status. When it says **Transfer sent.**, choose **View on Etherscan** to open the
