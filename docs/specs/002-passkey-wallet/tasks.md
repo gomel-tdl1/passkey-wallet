@@ -154,6 +154,8 @@ layout should scale as the web app grows.
 
 **Branch:** `task/002-7-sepolia-run`
 
+- [x] **Done 2026-12-19:** merged in pull request #17. First real transfer: [0xaddd15c9…8474](https://sepolia.etherscan.io/tx/0xaddd15c953e638fa6df39f4c9f40f8a5cd536447408bd0acd57da5fc3a008474).
+
 - A README with the steps to run everything locally. The user creates a wallet with real Face ID,
   funds it, and sends a transfer on Sepolia. The orchestrator checks it on Etherscan and records
   the transaction in the README.
