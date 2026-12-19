@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { isFinalStatus, parseTransferView } from '@/entities/transfer/model/transferView.ts'
 
-const HASH = `0x${'ab'.repeat(32)}`
-const TX_HASH = `0x${'cd'.repeat(32)}`
+const HASH = `0x${'ab'.repeat(32)}` as const
+const TX_HASH = `0x${'cd'.repeat(32)}` as const
 
 it('reads a pending transfer', () => {
   expect(parseTransferView({ hash: HASH, status: 'pending' })).toEqual({

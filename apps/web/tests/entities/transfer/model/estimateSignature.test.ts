@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { estimationSignature } from '@/entities/transfer/model/estimateSignature.ts'
 
 const ORIGIN = 'http://localhost'
-const CHALLENGE = `0x${'2a'.repeat(32)}`
+const CHALLENGE = `0x${'2a'.repeat(32)}` as const
 
 it('is a signature the wallet can decode, with user presence and verification set', () => {
   const fields = decodeWebAuthnSignature(estimationSignature(ORIGIN))

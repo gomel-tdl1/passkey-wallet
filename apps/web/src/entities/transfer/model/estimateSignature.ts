@@ -1,6 +1,6 @@
-import { encodeWebAuthnSignature, type Hex } from '@passkey-wallet/shared'
+import { encodeWebAuthnSignature } from '@passkey-wallet/shared'
 import { WebAuthnP256 } from 'ox'
-import { zeroHash } from 'viem'
+import { type Hex, zeroHash } from 'viem'
 
 // Authenticator flags: user present (bit 0) and user verified (bit 2), as Face ID or Touch ID sets them.
 const USER_PRESENT_AND_VERIFIED = 0x05

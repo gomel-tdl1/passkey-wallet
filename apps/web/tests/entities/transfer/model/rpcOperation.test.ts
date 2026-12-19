@@ -4,10 +4,10 @@ import { expect, it } from 'vitest'
 import { toRpcOperation } from '@/entities/transfer/model/rpcOperation.ts'
 
 const MIXED_CASE_SENDER = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
-const RECIPIENT = `0x${'11'.repeat(20)}`
+const RECIPIENT = `0x${'11'.repeat(20)}` as const
 const SIGNATURE = '0x1234'
-const X = `0x${'01'.repeat(32)}`
-const Y = `0x${'02'.repeat(32)}`
+const X = `0x${'01'.repeat(32)}` as const
+const Y = `0x${'02'.repeat(32)}` as const
 
 function transfer(deploy?: { initData: `0x${string}` }) {
   return buildOperation({

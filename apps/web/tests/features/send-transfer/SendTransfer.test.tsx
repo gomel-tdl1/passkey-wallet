@@ -14,7 +14,7 @@ import {
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { parseEther } from 'viem'
-import { afterEach, beforeEach, expect, it, type Mock, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QueryProvider } from '@/app/providers/QueryProvider.tsx'
 import { readBalance, readIsDeployed, readNonce } from '@/entities/wallet/index.ts'
 import { WalletPage } from '@/pages/wallet/index.ts'
@@ -41,9 +41,9 @@ vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
 })
 
 const PASSKEY_ID = 'passkey-1'
-const ADDRESS = `0x${'cd'.repeat(20)}`
-const RECIPIENT = `0x${'11'.repeat(20)}`
-const TX_HASH = `0x${'ab'.repeat(32)}`
+const ADDRESS = `0x${'cd'.repeat(20)}` as const
+const RECIPIENT = `0x${'11'.repeat(20)}` as const
+const TX_HASH = `0x${'ab'.repeat(32)}` as const
 const ETHERSCAN_TX_URL = `https://sepolia.etherscan.io/tx/${TX_HASH}`
 const ETHERSCAN_ADDRESS_URL = `https://sepolia.etherscan.io/address/${ADDRESS}`
 // The fee of the fake bundler's estimate at its fast tier: (120k + 600k + 60k) gas at 3 gwei.
@@ -333,7 +333,9 @@ it('posts exactly the operation that buildOperation builds from the same values'
     fees: FAST_FEES,
     deploy: { initData: encodeInitData(passkey.x, passkey.y) },
   })
-  const posted = operationFromRpc(api.posts[0]!)
+  const [first] = api.posts
+  if (!first) throw new Error('The transfer was not posted')
+  const posted = operationFromRpc(first)
   // The API lower-cases addresses before it compares them, so the factory is compared the same way.
   const expectedFactory = expected.factory?.toLowerCase()
   expect({ ...posted, factory: posted.factory, signature: '0x' }).toEqual({

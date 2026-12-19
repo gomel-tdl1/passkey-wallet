@@ -17,7 +17,7 @@ vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
   )
 })
 
-const ADDRESS = `0x${'cd'.repeat(20)}`
+const ADDRESS = `0x${'cd'.repeat(20)}` as const
 
 function walletRecord(): WalletRecord {
   const passkey = newPasskey()
