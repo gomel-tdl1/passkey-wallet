@@ -102,15 +102,40 @@ Each has a test in the task shown.
 
 **Branch:** `task/002-5-web-create-open`
 
+- [x] **Done 2026-12-19:** merged in pull request #14.
+
 - React app: Create (warning, then passkey), Open my wallet (passkey, then signature check against
   the saved public key), unsupported browser message, retry while the server cannot save.
 - Browser test with Chrome's virtual passkey: create, open, and sign an operation. The local
   EntryPoint accepts that signature. CI installs the browser.
 
+### Task 5b: Web: Feature-Sliced layout
+
+**Branch:** `task/002-5b-web-fsd`
+
+Added 2026-12-19 at the user's request: the folder names should say what a folder holds, and the
+layout should scale as the web app grows.
+
+- Move `apps/web/src` to [Feature-Sliced Design](https://fsd.how/docs/get-started/overview/):
+  - `app/`: entry point, providers, the screen switch in `routes/`, styles.
+  - `pages/`: `start`, `create-wallet`, `wallet`.
+  - `features/`: `create-wallet` and `open-wallet`. Hooks go in `model/`, including the open
+    mutation now inside the start screen.
+  - `entities/wallet`: the wallet API calls.
+  - `shared/`: `api` (HTTP errors and status checks), `lib/passkey`, `ui`.
+- Each slice has the standard segments (`ui`, `model`, `api`, `lib`) and an `index.ts`. Layers
+  import only from the layers below. Imports use an `@/` alias.
+- Steiger, the FSD linter, runs in `pnpm check`. A harness test fails when `apps/web/src` holds a
+  folder that is not a layer.
+- `apps/web/tests` mirrors the new folders. No behaviour change: every existing test keeps its
+  name and assertions. Links in `docs/learn/passkeys.md` point to the new paths.
+
 ### Task 6: Web: fund and send
 
 **Branch:** `task/002-6-web-send`
 
+- Built in the Feature-Sliced layout from Task 5b: the features `fund-wallet` and `send-transfer`,
+  with balance and transfer calls in `entities/`.
 - Fund: address, copy button, faucet links, balance that updates by itself, "Send" disabled while
   empty.
 - Send: recipient, amount, fee "paid by you", not enough ETH explained before the passkey prompt,

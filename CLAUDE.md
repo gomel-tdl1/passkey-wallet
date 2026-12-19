@@ -41,6 +41,11 @@ beginner, and check facts against official sources.
 `apps/` holds web, api, and worker. `packages/` holds contracts and shared code. `labs/` holds
 experiments. Each is created by the spec that first needs it.
 
+`apps/web` follows [Feature-Sliced Design](https://fsd.how/docs/get-started/overview/): layers
+`app`, `pages`, `features`, `entities` and `shared`, each importing only from the layers below.
+Inside a slice, components go in `ui/`, hooks and logic in `model/`, server calls in `api/`, and
+other code imports the slice only through its `index.ts`. Steiger checks this in `pnpm check`.
+
 Tests never sit next to the code they test. Each package has a `tests/` folder that mirrors its
 source: `apps/api/src/scam/decide.ts` is tested by `apps/api/tests/scam/decide.test.ts`. Tests
 that cross packages go in the root `tests/`.
