@@ -8,7 +8,7 @@ function ignoreStatus(path: string): number | null {
   return spawnSync(
     'git',
     ['-c', 'core.excludesFile=/dev/null', 'check-ignore', '--no-index', '--quiet', path],
-    { cwd: projectRoot },
+    { cwd: PROJECT_ROOT },
   ).status
 }
 

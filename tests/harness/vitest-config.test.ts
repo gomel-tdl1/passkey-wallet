@@ -20,8 +20,8 @@ function listTestFiles(files: string[]): string[] {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), '')
   }
-  const vitest = join(projectRoot, 'node_modules/vitest/vitest.mjs')
-  const config = join(projectRoot, 'vitest.config.ts')
+  const vitest = join(PROJECT_ROOT, 'node_modules/vitest/vitest.mjs')
+  const config = join(PROJECT_ROOT, 'vitest.config.ts')
   const args = [vitest, 'list', '--filesOnly', '--root', root, '--config', config]
   const { stdout } = spawnSync(process.execPath, args, { encoding: 'utf8' })
   return files.filter((file) => stdout.includes(file))
