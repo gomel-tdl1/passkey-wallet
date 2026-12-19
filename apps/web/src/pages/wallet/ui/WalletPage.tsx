@@ -1,14 +1,16 @@
 import type { WalletRecord } from '@passkey-wallet/shared'
+import { FundWallet } from '@/features/fund-wallet/index.ts'
+import { SendTransfer } from '@/features/send-transfer/index.ts'
 
-// The wallet's address. Funding and sending come in a later task.
+// The wallet screen: fund it, then send from it. The features hold their own steps.
 export function WalletPage({ wallet }: { wallet: WalletRecord }) {
   return (
-    <section>
+    <div>
       <h1 className="text-2xl font-semibold">Your wallet</h1>
-      <p className="mt-4 text-stone-700">Address on Sepolia</p>
-      <code className="mt-1 block break-all rounded bg-stone-100 p-3 text-sm">
-        {wallet.address}
-      </code>
-    </section>
+      <div className="mt-6">
+        <FundWallet wallet={wallet} />
+      </div>
+      <SendTransfer wallet={wallet} />
+    </div>
   )
 }
