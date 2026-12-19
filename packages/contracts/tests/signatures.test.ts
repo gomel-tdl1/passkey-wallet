@@ -1,31 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeAbiParameters, parseEther } from 'viem'
-import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
+import { encodeExecute } from '@passkey-wallet/shared'
+import { WEBAUTHN_SIGNATURE_PARAMETERS } from '@passkey-wallet/shared/testing'
+import { type Address, decodeAbiParameters, parseEther } from 'viem'
 import { createPasskey } from './helpers/passkey.ts'
 import {
-  buildOperation,
+  buildLocalOperation,
   type Context,
   createWallet,
-  encodeExecute,
   expectFailedOp,
+  freshAddress,
   setup,
   signOperation,
   submit,
 } from './helpers/setup.ts'
 
-// A fresh address with no balance. The key is random and created in memory only.
-function freshAddress() {
-  return privateKeyToAddress(generatePrivateKey())
-}
-
 const PAYMENT = parseEther('0.004')
 
-function paymentTo(recipient: `0x${string}`) {
+function paymentTo(recipient: Address) {
   return encodeExecute([{ to: recipient, value: PAYMENT }])
 }
 
-async function balanceOf(context: Context, address: `0x${string}`) {
+async function balanceOf(context: Context, address: Address) {
   return context.publicClient.getBalance({ address })
 }
 
@@ -37,7 +33,7 @@ test('first operation deploys the wallet and sends ETH', async () => {
     deployed: false,
   })
   const recipient = freshAddress()
-  const operation = buildOperation(context, wallet, {
+  const operation = buildLocalOperation(context, wallet, {
     nonce: 0n,
     callData: paymentTo(recipient),
     deploy: true,
@@ -59,7 +55,7 @@ test('rejects another passkey', async () => {
   const owner = createPasskey()
   const wallet = await createWallet(context, owner, { funded: parseEther('1'), deployed: true })
   const recipient = freshAddress()
-  const operation = buildOperation(context, wallet, {
+  const operation = buildLocalOperation(context, wallet, {
     nonce: 0n,
     callData: paymentTo(recipient),
   })
@@ -80,7 +76,7 @@ test('rejects an operation changed after signing', async () => {
   const attacker = freshAddress()
   const signed = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: paymentTo(intended) }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: paymentTo(intended) }),
   )
   const changed = { ...signed, callData: paymentTo(attacker) }
 
@@ -94,7 +90,7 @@ test('rejects a signature without user verification', async () => {
   const passkey = createPasskey()
   const wallet = await createWallet(context, passkey, { funded: parseEther('1'), deployed: true })
   const recipient = freshAddress()
-  const operation = buildOperation(context, wallet, {
+  const operation = buildLocalOperation(context, wallet, {
     nonce: 0n,
     callData: paymentTo(recipient),
   })
@@ -102,14 +98,7 @@ test('rejects a signature without user verification', async () => {
 
   // Signature layout: r, s, challengeIndex, typeIndex, authenticatorData, clientDataJSON.
   const [, , , , authenticatorData] = decodeAbiParameters(
-    [
-      { type: 'bytes32' },
-      { type: 'bytes32' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'bytes' },
-      { type: 'string' },
-    ],
+    WEBAUTHN_SIGNATURE_PARAMETERS,
     signed.signature,
   )
   // The flag byte is at index 32, after the 32-byte hash of the site name.
@@ -128,7 +117,7 @@ test('rejects the same operation sent twice', async () => {
   const recipient = freshAddress()
   const signed = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
   )
 
   assert.equal((await submit(context, signed)).success, true)
@@ -142,10 +131,13 @@ test('sends once when a transfer is tried again with a higher fee', async () => 
   const wallet = await createWallet(context, passkey, { funded: parseEther('1'), deployed: true })
   const recipient = freshAddress()
   const callData = paymentTo(recipient)
-  const original = signOperation(passkey, buildOperation(context, wallet, { nonce: 0n, callData }))
+  const original = signOperation(
+    passkey,
+    buildLocalOperation(context, wallet, { nonce: 0n, callData }),
+  )
   const higherFee = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData, feeMultiplier: 2n }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData, feeMultiplier: 2n }),
   )
 
   // The retry must differ only in fee, or the test proves nothing about fees.
@@ -165,10 +157,13 @@ test('rejects the higher fee attempt when the original already went through', as
   const wallet = await createWallet(context, passkey, { funded: parseEther('1'), deployed: true })
   const recipient = freshAddress()
   const callData = paymentTo(recipient)
-  const original = signOperation(passkey, buildOperation(context, wallet, { nonce: 0n, callData }))
+  const original = signOperation(
+    passkey,
+    buildLocalOperation(context, wallet, { nonce: 0n, callData }),
+  )
   const higherFee = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData, feeMultiplier: 2n }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData, feeMultiplier: 2n }),
   )
 
   assert.equal((await submit(context, original)).success, true)
@@ -183,11 +178,11 @@ test('cancellation stops the original transfer', async () => {
   const recipient = freshAddress()
   const original = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
   )
   const cancellation = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: '0x', feeMultiplier: 2n }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: '0x', feeMultiplier: 2n }),
   )
 
   assert.equal((await submit(context, cancellation)).success, true)
@@ -202,11 +197,11 @@ test('rejects a cancellation that comes too late', async () => {
   const recipient = freshAddress()
   const original = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: paymentTo(recipient) }),
   )
   const cancellation = signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: '0x', feeMultiplier: 2n }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: '0x', feeMultiplier: 2n }),
   )
 
   assert.equal((await submit(context, original)).success, true)

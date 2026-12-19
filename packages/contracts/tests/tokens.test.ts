@@ -1,31 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { type Call, encodeExecute } from '@passkey-wallet/shared'
 import { encodeFunctionData, parseEther } from 'viem'
-import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import { createPasskey, type Passkey } from './helpers/passkey.ts'
 import {
-  buildOperation,
-  type Call,
+  buildLocalOperation,
   type Context,
   createWallet,
-  encodeExecute,
   expectFailedOp,
+  freshAddress,
   setup,
   signOperation,
   submit,
   type Wallet,
 } from './helpers/setup.ts'
 
-// A fresh address with no balance. The key is random and created in memory only.
-function freshAddress() {
-  return privateKeyToAddress(generatePrivateKey())
-}
-
 // Signs one operation with nonce 0 that makes the wallet call the given calls.
 function signedCalls(context: Context, passkey: Passkey, wallet: Wallet, calls: Call[]) {
   return signOperation(
     passkey,
-    buildOperation(context, wallet, { nonce: 0n, callData: encodeExecute(calls) }),
+    buildLocalOperation(context, wallet, { nonce: 0n, callData: encodeExecute(calls) }),
   )
 }
 

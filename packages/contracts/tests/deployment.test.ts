@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { encodeInitData } from '@passkey-wallet/shared'
 import { network } from 'hardhat'
-import { encodeFunctionData } from 'viem'
 import PasskeyWalletModule from '../ignition/modules/PasskeyWallet.ts'
 import { createPasskey } from './helpers/passkey.ts'
 
@@ -13,11 +13,7 @@ test('the module deploys a working factory', async () => {
   // AccountFactory has no implementation() getter. Its clones embed the implementation's
   // address in their bytecode (EIP-1167), so check that the first wallet points at it.
   const passkey = createPasskey()
-  const initData = encodeFunctionData({
-    abi: implementation.abi,
-    functionName: 'initializeWebAuthn',
-    args: [passkey.x, passkey.y],
-  })
+  const initData = encodeInitData(passkey.x, passkey.y)
   const address = await factory.read.predictAddress([initData])
 
   const hash = await factory.write.cloneAndInitialize([initData])

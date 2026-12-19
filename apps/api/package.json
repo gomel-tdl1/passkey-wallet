@@ -1,0 +1,42 @@
+{
+  "name": "@passkey-wallet/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:local": "node --env-file-if-exists=../../.env dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate:local": "node --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs migrate"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/throttler": "6.8.0",
+    "@noble/curves": "1.9.1",
+    "@passkey-wallet/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "viem": "2.58.13",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@nestjs/testing": "12.6.3",
+    "@swc/core": "1.16.31",
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "drizzle-kit": "0.31.11",
+    "ox": "0.16.4",
+    "supertest": "7.3.2",
+    "typescript": "7.0.2",
+    "unplugin-swc": "2.0.0"
+  }
+}

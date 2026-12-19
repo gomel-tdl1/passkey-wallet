@@ -11,6 +11,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A hung browser must fail the run, not hold the runner for six hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -19,4 +21,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The browser test drives Chromium with Chrome's virtual passkey.
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check

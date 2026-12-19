@@ -26,11 +26,17 @@ each one, and remove it with `git worktree remove --force` when you finish.
    secrets in code or logs.
 5. **Contracts and delivery.** Look especially for any way to move funds without the owner's signature,
    and for any path that could send money twice.
+6. **Code quality.** Check the diff against the `## Code quality` rules in `CLAUDE.md`. Search the
+   codebase for logic the pull request copies instead of reusing, and look for functions that do
+   several jobs, unnamed numbers, names that do not say what a thing is, and comments that say
+   what instead of why.
 
 ## Result
 
-For each problem give the file, the line, and a concrete example of how it fails. Report only
-problems you can explain this way. Leave out matters of taste.
+For each problem give the file, the line, and a concrete example of how it fails. For a code
+quality problem, name the rule it breaks and show the existing code it copies or the split you
+suggest. Report only problems you can explain this way. Leave out matters of taste. A broken code
+quality rule is not taste: it needs changes.
 
 Post the result as a pull request comment and return the same text. The last line is exactly
 `APPROVED` or `CHANGES NEEDED`.

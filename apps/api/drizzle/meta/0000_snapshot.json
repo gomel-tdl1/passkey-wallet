@@ -1,0 +1,82 @@
+{
+  "id": "1e6cfcf3-efbe-4851-ae75-0a4448d7135d",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.wallets": {
+      "name": "wallets",
+      "schema": "",
+      "columns": {
+        "passkey_id": {
+          "name": "passkey_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "public_key_x": {
+          "name": "public_key_x",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_key_y": {
+          "name": "public_key_y",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wallets_address_unique": {
+          "name": "wallets_address_unique",
+          "nullsNotDistinct": false,
+          "columns": ["address"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "public_key_x_format": {
+          "name": "public_key_x_format",
+          "value": "\"wallets\".\"public_key_x\" ~ '^0x[0-9a-f]{64}$'"
+        },
+        "public_key_y_format": {
+          "name": "public_key_y_format",
+          "value": "\"wallets\".\"public_key_y\" ~ '^0x[0-9a-f]{64}$'"
+        },
+        "address_format": {
+          "name": "address_format",
+          "value": "\"wallets\".\"address\" ~ '^0x[0-9a-f]{40}$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

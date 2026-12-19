@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm lint && pnpm typecheck && pnpm check:tests && pnpm test",
+    "check": "pnpm lint && pnpm lint:fsd && pnpm typecheck && pnpm check:tests && pnpm test",
     "lint": "biome check .",
+    "lint:fsd": "pnpm --filter @passkey-wallet/web lint:fsd",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "check:tests": "node tools/check-test-placement.ts",
@@ -16,8 +17,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@swc/core": "1.16.31",
     "@types/node": "24.10.1",
     "typescript": "7.0.2",
+    "unplugin-swc": "2.0.0",
     "vitest": "5.1.2"
   }
 }
