@@ -10,7 +10,7 @@ import { type Context, createWallet, freshAddress, setup, submit } from './helpe
 
 // The page is the real Vite app. Only the API is replaced, by a fake that keeps wallets in memory.
 const webRoot = resolve(import.meta.dirname, '../../../apps/web')
-const PASSKEY_MODULE = '/src/passkey/index.ts'
+const PASSKEY_MODULE = '/src/shared/lib/passkey/index.ts'
 const FUNDING = parseEther('1')
 const PAYMENT = parseEther('0.01')
 
