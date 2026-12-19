@@ -5,6 +5,7 @@ import {
   ENTRY_POINT_ADDRESS,
   entryPointAbi,
   FACTORY_ADDRESS,
+  NONCE_KEY,
 } from '@passkey-wallet/shared'
 import { type Address, createPublicClient, type Hex, http, type PublicClient } from 'viem'
 import { CONFIG, type Config } from '../config.ts'
@@ -12,10 +13,6 @@ import { CONFIG, type Config } from '../config.ts'
 // A slow RPC must not hold a request for long: 5 seconds per try, one retry, then 503.
 const RPC_TIMEOUT_MS = 5_000
 const RPC_RETRY_COUNT = 1
-
-// ERC-4337 nonces have a 192-bit key and a sequence. The app uses only key 0, so its operations run
-// one after another.
-const NONCE_KEY = 0n
 
 const CHAIN_UNAVAILABLE_MESSAGE = 'The chain could not be reached, try again later'
 

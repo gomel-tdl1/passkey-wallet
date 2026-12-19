@@ -1,8 +1,9 @@
-// The server answered, but not with a wallet the page can use.
-export class UnexpectedResponseError extends Error {
+// The server answered, but not with an answer the page can use: a wallet it cannot read, a bundler
+// answer that is not JSON-RPC, a transfer status with a missing field, and so on.
+export class UnexpectedAnswerError extends Error {
   constructor() {
-    super('The server answered with a wallet the page could not read')
-    this.name = 'UnexpectedResponseError'
+    super('The server answered with something the page could not read')
+    this.name = 'UnexpectedAnswerError'
   }
 }
 
@@ -18,8 +19,10 @@ export class ApiError extends Error {
 }
 
 // Status codes from RFC 9110, section 15: the names and the classes the page checks for.
-const HTTP_NOT_FOUND = 404 // section 15.5.5
-const HTTP_CONFLICT = 409 // section 15.5.10
+export const HTTP_BAD_REQUEST = 400 // section 15.5.1
+export const HTTP_NOT_FOUND = 404 // section 15.5.5
+export const HTTP_CONFLICT = 409 // section 15.5.10
+export const HTTP_UNPROCESSABLE = 422 // section 15.5.21
 const HTTP_SERVER_ERROR = 500 // the 5xx class, section 15.6
 
 export function isNotFound(error: unknown): boolean {

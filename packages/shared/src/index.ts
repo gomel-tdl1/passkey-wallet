@@ -1,5 +1,6 @@
 export * from './abis.ts'
 export * from './chain.ts'
+export * from './estimate.ts'
 export { ADDRESS_HEX_PATTERN, BYTES32_HEX_PATTERN } from './hex.ts'
 export * from './keys.ts'
 export * from './operation.ts'

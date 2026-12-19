@@ -13,6 +13,15 @@ vi.mock('@/shared/lib/passkey/index.ts', async (importOriginal) => {
   return withMockedPasskeys(await importOriginal<typeof import('@/shared/lib/passkey/index.ts')>())
 })
 
+// The wallet page reads its balance from the chain once the wallet is opened. The chain reads are
+// mocked, so no request reaches the fetch stub that these tests count.
+vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
+  const { withMockedChainReads } = await import('../../helpers/chainModule.ts')
+  return withMockedChainReads(
+    await importOriginal<typeof import('@/entities/wallet/api/chainReads.ts')>(),
+  )
+})
+
 const ADDRESS = `0x${'cd'.repeat(20)}`
 const PASSKEY_ID = 'passkey-1'
 const CHECK_FAILED_MESSAGE = 'We could not check this passkey. Try again.'
