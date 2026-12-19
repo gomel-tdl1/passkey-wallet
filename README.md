@@ -150,12 +150,17 @@ uses your passkey.
 
 ## First real transfer, record
 
-This section is filled in after the user's real Sepolia transfer. Until then it stays as a
-placeholder.
+The first transfer with a real passkey (Touch ID or Face ID) on Sepolia. It was also the wallet's
+first operation, so the same transaction deployed the wallet.
 
-- Date: TBD
-- Wallet address: TBD
-- Transaction hash: TBD (Etherscan link: TBD)
+- Date: 2026-12-19, Sepolia block 12369714.
+- Wallet address: [0x9970083ae26337E70E96ea20ef8f1AC79a8cA5Ad](https://sepolia.etherscan.io/address/0x9970083ae26337E70E96ea20ef8f1AC79a8cA5Ad)
+- Transaction hash: [0xaddd15c953e638fa6df39f4c9f40f8a5cd536447408bd0acd57da5fc3a008474](https://sepolia.etherscan.io/tx/0xaddd15c953e638fa6df39f4c9f40f8a5cd536447408bd0acd57da5fc3a008474)
+- Operation hash: `0xa9e058fe194234d18790a2cb5103d21717853b7cffeeb19c32a5f3d3066c4822`
+- What the receipt shows: the transaction went to EntryPoint v0.9; `AccountDeployed` for the
+  wallet; `UserOperationEvent` with nonce 0 and success; 0.01 ETH from the wallet to
+  `0x43B9533ce1c71558161583F0104de4054bD58f8A`; an actual fee of 0.0000926 ETH, paid by the
+  wallet.
 
 ## Checks and specs
 
