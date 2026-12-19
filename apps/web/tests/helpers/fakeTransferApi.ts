@@ -15,8 +15,21 @@ export const ESTIMATED_GAS = {
   preVerificationGas: 60_000n,
 }
 
-// An answer from POST /api/transfers: a status with the API's message, or a network failure.
-export type PostAnswer = { status: number; message?: string } | Error
+// An answer from POST /api/transfers. 202 and 200 store the transfer with the given status (pending
+// by default). Any other status is refused with the message. A network failure is an Error.
+export type FakePostAnswer =
+  | { status: 202 | 200; view?: TransferView['status'] }
+  | { status: number; message?: string }
+  | Error
+
+export type FakeApiOptions = {
+  postAnswers?: FakePostAnswer[]
+  statusOf?: (hash: Hex) => TransferView | undefined
+  // When true, the bundler's gas estimate answers with a JSON-RPC error, as a reverted call does.
+  estimateFails?: boolean
+  // After this many bundler answers, the bundler never answers again.
+  bundlerAnswersBeforeHang?: number
+}
 
 export type FakeTransferApi = {
   fetch: ReturnType<typeof stubFetch>
@@ -45,6 +58,7 @@ export function operationFromRpc(rpc: RpcOperation): UserOperation<'0.9'> {
 }
 
 const TRANSFER_PATH = /^\/api\/transfers\/(0x[0-9a-f]{64})$/
+const JSON_RPC_REVERTED = -32500
 
 function feeTier() {
   return {
@@ -53,10 +67,7 @@ function feeTier() {
   }
 }
 
-function bundlerResult(method: string): unknown {
-  if (method === 'pimlico_getUserOperationGasPrice') {
-    return { slow: feeTier(), standard: feeTier(), fast: feeTier() }
-  }
+function gasEstimate() {
   return {
     callGasLimit: numberToHex(ESTIMATED_GAS.callGasLimit),
     verificationGasLimit: numberToHex(ESTIMATED_GAS.verificationGasLimit),
@@ -64,14 +75,8 @@ function bundlerResult(method: string): unknown {
   }
 }
 
-// Replaces fetch with a fake API for one test. POST /api/transfers answers from postAnswers, one per
-// call, and then 202. A 202 stores the transfer as pending. GET /api/transfers/:hash answers from
-// statusOf, or from what was stored.
-export type FakeApiOptions = {
-  postAnswers?: PostAnswer[]
-  statusOf?: (hash: Hex) => TransferView | undefined
-}
-
+// Replaces fetch with a fake API for one test. Options are read at each call, so a test can change
+// them while the page runs.
 export function installFakeTransferApi(options: FakeApiOptions = {}): FakeTransferApi {
   const fetchMock = stubFetch()
   const posts: RpcOperation[] = []
@@ -83,13 +88,13 @@ export function installFakeTransferApi(options: FakeApiOptions = {}): FakeTransf
     posts.push(body.operation)
     const answer = postAnswers.shift() ?? { status: 202 }
     if (answer instanceof Error) throw answer
-    if (answer.status !== 202) {
+    if (answer.status !== 202 && answer.status !== 200) {
       return jsonResponse(answer.status, { message: answer.message ?? 'refused' })
     }
     const hash = getOperationHash(operationFromRpc(body.operation))
-    const view: TransferView = { hash, status: 'pending' }
+    const view: TransferView = { hash, status: answer.view ?? 'pending' }
     stored.set(hash, view)
-    return jsonResponse(202, view)
+    return jsonResponse(answer.status, view)
   }
 
   function answerStatus(hash: Hex) {
@@ -98,13 +103,30 @@ export function installFakeTransferApi(options: FakeApiOptions = {}): FakeTransf
     return jsonResponse(200, view)
   }
 
+  function answerBundler(body: { id: number; method: string }) {
+    bundlerMethods.push(body.method)
+    if (
+      options.bundlerAnswersBeforeHang !== undefined &&
+      bundlerMethods.length > options.bundlerAnswersBeforeHang
+    ) {
+      return new Promise<Response>(() => {})
+    }
+    if (body.method === 'eth_estimateUserOperationGas' && options.estimateFails) {
+      const error = { code: JSON_RPC_REVERTED, message: 'execution reverted' }
+      return jsonResponse(400, { jsonrpc: '2.0', id: body.id, error })
+    }
+    const result =
+      body.method === 'pimlico_getUserOperationGasPrice'
+        ? { slow: feeTier(), standard: feeTier(), fast: feeTier() }
+        : gasEstimate()
+    return jsonResponse(200, { jsonrpc: '2.0', id: body.id, result })
+  }
+
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
     if (url === '/api/bundler') {
-      const body = JSON.parse(String(init?.body)) as { id: number; method: string }
-      bundlerMethods.push(body.method)
-      return jsonResponse(200, { jsonrpc: '2.0', id: body.id, result: bundlerResult(body.method) })
+      return answerBundler(JSON.parse(String(init?.body)) as { id: number; method: string })
     }
     if (url === '/api/transfers' && method === 'POST') {
       return answerPost(JSON.parse(String(init?.body)) as { operation: RpcOperation })

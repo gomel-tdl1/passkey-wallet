@@ -1,7 +1,7 @@
-import { decodeWebAuthnSignature, encodeWebAuthnSignature } from '@passkey-wallet/shared'
-import { newPasskey, signChallenge } from '@passkey-wallet/shared/testing'
 import { expect, it } from 'vitest'
-import { estimationSignature } from '@/entities/transfer/model/estimateSignature.ts'
+import { estimationSignature } from '../src/estimate.ts'
+import { decodeWebAuthnSignature, encodeWebAuthnSignature } from '../src/index.ts'
+import { newPasskey, signChallenge } from './helpers/testing.ts'
 
 const ORIGIN = 'http://localhost'
 const CHALLENGE = `0x${'2a'.repeat(32)}` as const

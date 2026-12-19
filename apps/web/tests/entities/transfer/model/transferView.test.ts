@@ -11,15 +11,10 @@ it('reads a pending transfer', () => {
   })
 })
 
-it('reads a succeeded transfer with its transaction and Etherscan link', () => {
-  const view = parseTransferView({
-    hash: HASH,
-    status: 'succeeded',
-    transactionHash: TX_HASH,
-    etherscanUrl: `https://sepolia.etherscan.io/tx/${TX_HASH}`,
-  })
+it('reads a succeeded transfer with its transaction hash', () => {
+  const view = parseTransferView({ hash: HASH, status: 'succeeded', transactionHash: TX_HASH })
 
-  expect(view?.etherscanUrl).toBe(`https://sepolia.etherscan.io/tx/${TX_HASH}`)
+  expect(view?.transactionHash).toBe(TX_HASH)
 })
 
 it('refuses a status that the API does not send', () => {
