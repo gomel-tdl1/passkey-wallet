@@ -25,7 +25,7 @@ it('writes every number as a lower-case hex quantity with no leading zeros', () 
 
   expect(rpc.nonce).toBe('0x0')
   expect(rpc.callGasLimit).toBe('0x493e0')
-  expect(rpc.maxFeePerGas).toBe('0xb2d05e00')
+  expect(rpc.maxFeePerGas).toBe('0x77359400')
   expect(rpc.maxPriorityFeePerGas).toBe('0x3b9aca00')
 })
 

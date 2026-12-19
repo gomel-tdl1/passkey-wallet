@@ -334,5 +334,11 @@ it('posts exactly the operation that buildOperation builds from the same values'
     deploy: { initData: encodeInitData(passkey.x, passkey.y) },
   })
   const posted = operationFromRpc(api.posts[0]!)
-  expect({ ...posted, signature: '0x' }).toEqual({ ...expected, signature: '0x' })
+  // The API lower-cases addresses before it compares them, so the factory is compared the same way.
+  const expectedFactory = expected.factory?.toLowerCase()
+  expect({ ...posted, factory: posted.factory, signature: '0x' }).toEqual({
+    ...expected,
+    factory: expectedFactory,
+    signature: '0x',
+  })
 })

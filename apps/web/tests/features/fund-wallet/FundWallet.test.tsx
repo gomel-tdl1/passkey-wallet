@@ -51,9 +51,9 @@ it('shows the balance in ETH', async () => {
 })
 
 it('shows the address and copies it to the clipboard with the copy button', async () => {
+  const user = userEvent.setup()
   const writeText = vi.fn(() => Promise.resolve())
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  const user = userEvent.setup()
   renderFund()
 
   await user.click(screen.getByRole('button', { name: 'Copy address' }))

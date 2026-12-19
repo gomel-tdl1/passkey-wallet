@@ -12,6 +12,15 @@ vi.mock('@/shared/lib/passkey/index.ts', async (importOriginal) => {
   return withMockedPasskeys(await importOriginal<typeof import('@/shared/lib/passkey/index.ts')>())
 })
 
+// A saved wallet opens the wallet page, which reads its balance from the chain. These tests count
+// the API's fetch calls, so the chain reads are mocked and never reach that fetch.
+vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
+  const { withMockedChainReads } = await import('../../helpers/chainModule.ts')
+  return withMockedChainReads(
+    await importOriginal<typeof import('@/entities/wallet/api/chainReads.ts')>(),
+  )
+})
+
 const ADDRESS = `0x${'ab'.repeat(20)}`
 const WARNING = 'A lost passkey means a lost wallet. There is no recovery.'
 // Waiting longer than the page's retry delays, so a retried save has time to succeed.
