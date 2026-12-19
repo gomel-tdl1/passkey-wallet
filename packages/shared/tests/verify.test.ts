@@ -11,12 +11,17 @@ import {
   type WebAuthnResult,
   webAuthnSignatureFields,
 } from '../src/signature.ts'
-import { decodeWebAuthnSignature, verifyOperationSignature } from '../src/verify.ts'
+import {
+  decodeWebAuthnSignature,
+  verifyChallengeSignature,
+  verifyOperationSignature,
+} from '../src/verify.ts'
 import {
   newPasskey,
   signChallenge,
   TEST_GAS_AND_FEES,
   type TestPasskey,
+  USER_PRESENT_ONLY,
 } from './helpers/testing.ts'
 
 const sender = '0x00000000000000000000000000000000000000aa'
@@ -189,5 +194,45 @@ describe('decodeWebAuthnSignature', () => {
 
   it('returns undefined for bytes that do not decode', () => {
     expect(decodeWebAuthnSignature('0x1234')).toBeUndefined()
+  })
+})
+
+describe('verifyChallengeSignature', () => {
+  const challenge = pad('0x2a', { size: 32 })
+
+  // The signature as the page gets it: encoded with the low-s rule, then decoded as the wallet reads it.
+  function fieldsSignedBy(key: TestPasskey, flag?: number, signedChallenge = challenge) {
+    const result = signChallenge(key.privateKey, signedChallenge, flag)
+    const fields = decodeWebAuthnSignature(encodeWebAuthnSignature(result))
+    if (!fields) throw new Error('The test signature does not decode')
+    return fields
+  }
+
+  it('accepts a correct signature of the challenge by the stored key', () => {
+    const key = newPasskey()
+    const fields = fieldsSignedBy(key)
+
+    expect(verifyChallengeSignature(challenge, fields, { x: key.x, y: key.y })).toBe(true)
+  })
+
+  it('refuses a signature made by another key', () => {
+    const stored = newPasskey()
+    const fields = fieldsSignedBy(newPasskey())
+
+    expect(verifyChallengeSignature(challenge, fields, { x: stored.x, y: stored.y })).toBe(false)
+  })
+
+  it('refuses a signature of a different challenge', () => {
+    const key = newPasskey()
+    const fields = fieldsSignedBy(key, undefined, pad('0x2b', { size: 32 }))
+
+    expect(verifyChallengeSignature(challenge, fields, { x: key.x, y: key.y })).toBe(false)
+  })
+
+  it('refuses a signature without user verification', () => {
+    const key = newPasskey()
+    const fields = fieldsSignedBy(key, USER_PRESENT_ONLY)
+
+    expect(verifyChallengeSignature(challenge, fields, { x: key.x, y: key.y })).toBe(false)
   })
 })

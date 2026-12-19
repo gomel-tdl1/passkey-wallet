@@ -110,18 +110,16 @@ function indexesPointAtChallengeAndType(
   )
 }
 
-// True only when the wallet contract would accept the signature for this operation and key.
+// True only when the wallet contract would accept this signature of the challenge by the key.
 // It checks what OpenZeppelin's WebAuthn.verify checks, with user verification required.
 // It never throws: anything unexpected is a refusal.
-export function verifyOperationSignature(
-  operation: UserOperation<'0.9'>,
+export function verifyChallengeSignature(
+  challenge: Hex,
+  signature: DecodedWebAuthnSignature,
   publicKey: { x: Hex; y: Hex },
 ): boolean {
   try {
-    const signature = decodeWebAuthnSignature(operation.signature)
-    if (!signature || !passesWalletPrechecks(signature)) return false
-
-    const challenge = getOperationHash(operation)
+    if (!passesWalletPrechecks(signature)) return false
     if (!indexesPointAtChallengeAndType(signature, challenge)) return false
 
     return WebAuthnP256.verify({
@@ -140,6 +138,22 @@ export function verifyOperationSignature(
       signature: { r: signature.r, s: signature.s },
       userVerification: 'required',
     })
+  } catch {
+    return false
+  }
+}
+
+// True only when the wallet contract would accept the signature for this operation and key.
+// It never throws: anything unexpected is a refusal.
+export function verifyOperationSignature(
+  operation: UserOperation<'0.9'>,
+  publicKey: { x: Hex; y: Hex },
+): boolean {
+  try {
+    const signature = decodeWebAuthnSignature(operation.signature)
+    if (!signature) return false
+
+    return verifyChallengeSignature(getOperationHash(operation), signature, publicKey)
   } catch {
     return false
   }

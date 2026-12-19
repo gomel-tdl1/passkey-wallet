@@ -1,5 +1,6 @@
 import { P256, WebAuthnP256 } from 'ox'
-import { type Hex, pad, toHex } from 'viem'
+import type { Hex } from 'viem'
+import { coordinateToHex } from '../../src/keys.ts'
 import type { WebAuthnResult } from '../../src/signature.ts'
 
 // Encoders that skip the checks of encodeWebAuthnSignature, so tests can build signatures the wallet
@@ -21,8 +22,8 @@ export function newPasskey(): TestPasskey {
   const publicKey = P256.getPublicKey({ privateKey })
   return {
     privateKey,
-    x: pad(toHex(publicKey.x), { size: 32 }),
-    y: pad(toHex(publicKey.y), { size: 32 }),
+    x: coordinateToHex(publicKey.x),
+    y: coordinateToHex(publicKey.y),
   }
 }
 
