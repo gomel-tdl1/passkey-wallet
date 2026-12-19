@@ -1,5 +1,5 @@
 import { ENTRY_POINT_ADDRESS } from '@passkey-wallet/shared'
-import { ApiError, UnexpectedResponseError } from '@/shared/api/index.ts'
+import { ApiError, UnexpectedAnswerError } from '@/shared/api/index.ts'
 import {
   type GasLimits,
   type GasPrice,
@@ -22,13 +22,13 @@ async function callBundler(method: string, params: unknown[]): Promise<unknown> 
   })
   if (!response.ok) throw new ApiError(response.status)
   const result = readField(await response.json(), 'result')
-  if (result === undefined) throw new UnexpectedResponseError()
+  if (result === undefined) throw new UnexpectedAnswerError()
   return result
 }
 
 export async function fetchGasPrice(): Promise<GasPrice> {
   const price = parseGasPrice(await callBundler('pimlico_getUserOperationGasPrice', []))
-  if (!price) throw new UnexpectedResponseError()
+  if (!price) throw new UnexpectedAnswerError()
   return price
 }
 
@@ -36,6 +36,6 @@ export async function fetchGasPrice(): Promise<GasPrice> {
 export async function estimateGas(operation: RpcOperation): Promise<GasLimits> {
   const answer = await callBundler('eth_estimateUserOperationGas', [operation, ENTRY_POINT_ADDRESS])
   const estimate = parseGasEstimate(answer)
-  if (!estimate) throw new UnexpectedResponseError()
+  if (!estimate) throw new UnexpectedAnswerError()
   return estimate
 }

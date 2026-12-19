@@ -16,6 +16,8 @@ export function SendTransfer({ wallet }: { wallet: WalletRecord }) {
         onRecipientChange={screen.setRecipient}
         onAmountChange={screen.setAmount}
         fee={screen.fee}
+        feeFailed={screen.feeFailed}
+        onRetryFee={screen.retryFee}
         notice={screen.notice}
         canSend={screen.canSend}
         balanceEmpty={screen.balanceEmpty}

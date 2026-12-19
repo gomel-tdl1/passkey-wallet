@@ -1,15 +1,15 @@
 import { BYTES32_HEX_PATTERN } from '@passkey-wallet/shared'
 import type { Hex } from 'viem'
+import { readField } from './readField.ts'
 
 export type TransferStatus = 'pending' | 'succeeded' | 'failed'
 
-// What the API says about a transfer. Only what really happened is shown.
+// What the API says about a transfer. The page shows the status, and links the transaction by its
+// hash itself rather than trusting a URL from the server.
 export type TransferView = {
   hash: Hex
   status: TransferStatus
   transactionHash?: Hex
-  etherscanUrl?: string
-  failureReason?: string
 }
 
 const STATUSES: readonly string[] = ['pending', 'succeeded', 'failed']
@@ -24,14 +24,12 @@ function isHash(value: unknown): value is Hex {
 
 // Checks an answer from the API before the page uses it. Undefined when a field is malformed.
 export function parseTransferView(value: unknown): TransferView | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const { hash, status, transactionHash, etherscanUrl, failureReason } = value as Record<
-    string,
-    unknown
-  >
+  const hash = readField(value, 'hash')
+  const status = readField(value, 'status')
+  const transactionHash = readField(value, 'transactionHash')
   if (!isHash(hash) || !isStatus(status)) return undefined
   if (transactionHash !== undefined && !isHash(transactionHash)) return undefined
-  return { hash, status, transactionHash, etherscanUrl, failureReason } as TransferView
+  return { hash, status, transactionHash: transactionHash as Hex | undefined }
 }
 
 // A status that no receipt can change any more. Pending is the only open one.

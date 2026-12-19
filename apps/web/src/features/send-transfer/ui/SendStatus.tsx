@@ -1,5 +1,5 @@
 import type { WalletRecord } from '@passkey-wallet/shared'
-import { etherscanAddressUrl } from '@passkey-wallet/shared'
+import { etherscanAddressUrl, etherscanTransactionUrl } from '@passkey-wallet/shared'
 import type { TransferView } from '@/entities/transfer/index.ts'
 import { Button, WaitingForPasskey } from '@/shared/ui/index.ts'
 import type { SendState } from '../model/useSendTransfer.ts'
@@ -7,6 +7,7 @@ import type { SendState } from '../model/useSendTransfer.ts'
 // The messages say only what happened. "sent" appears only once the status is succeeded.
 const SUCCEEDED_MESSAGE = 'Transfer sent.'
 const FAILED_MESSAGE = 'Transfer failed. Only the network fee was spent.'
+const NOT_SENT_MESSAGE = 'Not sent. No ETH was spent.'
 const WAITING_MESSAGE = 'Waiting for a block'
 const UNKNOWN_MESSAGE =
   'We could not tell whether the transfer was sent. The page will not sign again. Send the same signed transfer again only if you want to, and it can go through only once.'
@@ -18,13 +19,16 @@ type Sending = {
   startNewTransfer: () => void
 }
 
-// What the status block shows for the current send.
+// What the status block shows. A failed transfer with no transaction never reached the chain, so it
+// is not a failure of a sent transfer: nothing was sent.
 function statusOf(state: SendState, view: TransferView | undefined) {
-  if (view?.status === 'succeeded') return 'succeeded'
-  if (view?.status === 'failed') return 'failed'
+  if (view?.status === 'succeeded' && view.transactionHash) return 'succeeded'
+  if (view?.status === 'failed') return view.transactionHash ? 'failed' : 'notSent'
   if (state.kind === 'unknown' && view === undefined) return 'unknown'
   return 'waiting'
 }
+
+const FINAL_STATUSES = ['succeeded', 'failed', 'notSent']
 
 // Shown below the form: the passkey wait, then the status of the transfer that was sent.
 export function SendStatus({ wallet, sending }: { wallet: WalletRecord; sending: Sending }) {
@@ -36,12 +40,12 @@ export function SendStatus({ wallet, sending }: { wallet: WalletRecord; sending:
   const status = statusOf(state, view)
   return (
     <div className="mt-4 flex flex-col gap-3">
-      {status === 'succeeded' && (
+      {status === 'succeeded' && view?.transactionHash && (
         <>
           <p className="font-medium">{SUCCEEDED_MESSAGE}</p>
           <a
             className="underline"
-            href={view?.etherscanUrl}
+            href={etherscanTransactionUrl(view.transactionHash)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -50,6 +54,7 @@ export function SendStatus({ wallet, sending }: { wallet: WalletRecord; sending:
         </>
       )}
       {status === 'failed' && <p className="font-medium text-red-800">{FAILED_MESSAGE}</p>}
+      {status === 'notSent' && <p className="font-medium text-red-800">{NOT_SENT_MESSAGE}</p>}
       {status === 'waiting' && (
         <>
           <p className="text-stone-700">{WAITING_MESSAGE}</p>
@@ -71,7 +76,7 @@ export function SendStatus({ wallet, sending }: { wallet: WalletRecord; sending:
           </Button>
         </>
       )}
-      {(status === 'succeeded' || status === 'failed') && (
+      {FINAL_STATUSES.includes(status) && (
         <Button variant="text" onClick={sending.startNewTransfer}>
           New transfer
         </Button>

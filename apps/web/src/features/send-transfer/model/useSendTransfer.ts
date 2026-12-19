@@ -2,15 +2,13 @@ import type { WalletRecord } from '@passkey-wallet/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Address } from 'viem'
+import { postTransfer, type TransferView, useTransferStatus } from '@/entities/transfer/index.ts'
 import {
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
   HTTP_NOT_FOUND,
   HTTP_UNPROCESSABLE,
-  postTransfer,
-  type TransferView,
-  useTransferStatus,
-} from '@/entities/transfer/index.ts'
+} from '@/shared/api/index.ts'
 import { isPasskeyCancelled } from '@/shared/lib/passkey/index.ts'
 import { checkAffordable } from './checkTransfer.ts'
 import { type SignedTransfer, signTransfer } from './signTransfer.ts'
@@ -36,24 +34,28 @@ export type SendState =
   | { kind: 'sent'; signed: SignedTransfer; accepted: TransferView }
   | { kind: 'unknown'; signed: SignedTransfer }
 
-type Update = (state: SendState) => void
+// What a step needs from the screen: where to report its state, and how to get a fresh fee after the
+// server refused a transfer.
+type Steps = { update: (state: SendState) => void; refreshFees: () => void }
 
 const FORM: SendState = { kind: 'form' }
 
-// Sends a signed operation and reports the state it leads to. A refusal means nothing was sent. Any
-// failure to get an answer leaves the outcome unknown, so the caller must not sign again.
-async function postSigned(signed: SignedTransfer, update: Update): Promise<void> {
-  update({ kind: 'posting', signed })
+// Sends a signed operation and reports the state it leads to. A refusal means nothing was sent, so
+// the fee and the nonce are read again. Any failure to get an answer leaves the outcome unknown, and
+// the caller must not sign again.
+async function postSigned(signed: SignedTransfer, steps: Steps): Promise<void> {
+  steps.update({ kind: 'posting', signed })
   try {
     const answer = await postTransfer(signed.rpc)
     if (answer.kind === 'accepted') {
-      update({ kind: 'sent', signed, accepted: answer.view })
-    } else {
-      update({ kind: 'form', notice: REFUSED_MESSAGES[answer.status] })
+      steps.update({ kind: 'sent', signed, accepted: answer.view })
+      return
     }
+    steps.update({ kind: 'form', notice: REFUSED_MESSAGES[answer.status] })
+    steps.refreshFees()
   } catch {
     // A network error or a server error: the server may have stored the transfer.
-    update({ kind: 'unknown', signed })
+    steps.update({ kind: 'unknown', signed })
   }
 }
 
@@ -77,7 +79,7 @@ async function signOnce(
   wallet: WalletRecord,
   intent: { to: Address; value: bigint },
   quote: TransferQuote,
-  update: Update,
+  update: Steps['update'],
 ): Promise<SignedTransfer | undefined> {
   update({ kind: 'signing' })
   try {
@@ -95,15 +97,15 @@ async function sendTransfer(
   balance: bigint | undefined,
   intent: { to: Address; value: bigint },
   quote: TransferQuote,
-  update: Update,
+  steps: Steps,
 ): Promise<void> {
   const notice = notAffordable(balance, intent, quote)
   if (notice !== undefined) {
-    update({ kind: 'form', notice })
+    steps.update({ kind: 'form', notice })
     return
   }
-  const signed = await signOnce(wallet, intent, quote, update)
-  if (signed) await postSigned(signed, update)
+  const signed = await signOnce(wallet, intent, quote, steps.update)
+  if (signed) await postSigned(signed, steps)
 }
 
 // One send at a time. The passkey signs once per transfer; a retry only sends that signature again.
@@ -115,19 +117,26 @@ export function useSendTransfer(wallet: WalletRecord, balance: bigint | undefine
   const status = useTransferStatus(followedHash)
   const view = status.data ?? (state.kind === 'sent' ? state.accepted : undefined)
 
+  const steps: Steps = {
+    update: setState,
+    refreshFees: () => {
+      void queryClient.invalidateQueries({ queryKey: ['transfer-quote'] })
+      void queryClient.invalidateQueries({ queryKey: ['wallet'] })
+    },
+  }
+
   function startNewTransfer() {
     setState(FORM)
-    void queryClient.invalidateQueries({ queryKey: ['wallet'] })
-    void queryClient.invalidateQueries({ queryKey: ['transfer-quote'] })
+    steps.refreshFees()
   }
 
   return {
     state,
     view,
     send: (intent: { to: Address; value: bigint }, quote: TransferQuote) =>
-      sendTransfer(wallet, balance, intent, quote, setState),
+      sendTransfer(wallet, balance, intent, quote, steps),
     sendAgain: () => {
-      if (state.kind === 'unknown') void postSigned(state.signed, setState)
+      if (state.kind === 'unknown') void postSigned(state.signed, steps)
     },
     startNewTransfer,
   }

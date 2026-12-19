@@ -1,5 +1,5 @@
 import { type NewWallet, parseWalletRecord, type WalletRecord } from '@passkey-wallet/shared'
-import { ApiError, UnexpectedResponseError } from '@/shared/api/index.ts'
+import { ApiError, UnexpectedAnswerError } from '@/shared/api/index.ts'
 
 export async function saveWallet(wallet: NewWallet): Promise<WalletRecord> {
   const response = await fetch('/api/wallets', {
@@ -19,6 +19,6 @@ export async function findWallet(passkeyId: string): Promise<WalletRecord> {
 async function readWallet(response: Response, passkeyId: string): Promise<WalletRecord> {
   if (!response.ok) throw new ApiError(response.status)
   const wallet = parseWalletRecord(await response.json())
-  if (!wallet || wallet.passkeyId !== passkeyId) throw new UnexpectedResponseError()
+  if (!wallet || wallet.passkeyId !== passkeyId) throw new UnexpectedAnswerError()
   return wallet
 }

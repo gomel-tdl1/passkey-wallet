@@ -6,6 +6,8 @@ type Props = {
   onRecipientChange: (value: string) => void
   onAmountChange: (value: string) => void
   fee?: string
+  feeFailed?: string
+  onRetryFee: () => void
   notice?: string
   canSend: boolean
   balanceEmpty: boolean
@@ -15,7 +17,7 @@ type Props = {
 // The recipient, the amount, and the fee. Send is disabled while the balance is empty, so the
 // message under it explains why.
 export function SendForm(props: Props) {
-  const { recipient, amount, fee, notice, canSend, balanceEmpty, onSend } = props
+  const { recipient, amount, fee, feeFailed, notice, canSend, balanceEmpty, onSend } = props
   return (
     <form
       className="mt-4 flex flex-col gap-4"
@@ -46,6 +48,14 @@ export function SendForm(props: Props) {
         />
       </label>
       {fee && <p className="text-stone-700">{fee}</p>}
+      {feeFailed && (
+        <div className="flex flex-col gap-2">
+          <Alert>{feeFailed}</Alert>
+          <Button variant="secondary" onClick={props.onRetryFee}>
+            Try again
+          </Button>
+        </div>
+      )}
       <Button type="submit" disabled={!canSend}>
         Send
       </Button>

@@ -42,8 +42,9 @@ export function parseTransferForm(
   return { ok: true, to: to.address, value: value.wei }
 }
 
-// The wallet must hold the amount and the most the fee can cost. Otherwise the message says why,
-// before the passkey prompt opens.
+// The wallet must hold the amount and, once the fee is known, the most the fee can cost. Otherwise
+// the message says why. Before the fee is known, only the amount is checked, so the shortfall shows
+// even when the fee cannot be worked out.
 export function checkAffordable({
   balance,
   amount,
@@ -51,12 +52,19 @@ export function checkAffordable({
 }: {
   balance: bigint
   amount: bigint
-  maxFee: bigint
+  maxFee?: bigint
 }): Check<object> {
-  const needed = amount + maxFee
+  const needed = amount + (maxFee ?? 0n)
   if (needed <= balance) return { ok: true }
+  const balanceText = `the wallet has ${formatEther(balance)} ETH`
+  if (maxFee === undefined) {
+    return {
+      ok: false,
+      message: `Not enough ETH. The amount is ${formatEther(amount)} ETH, and ${balanceText}.`,
+    }
+  }
   return {
     ok: false,
-    message: `Not enough ETH. This transfer needs up to ${formatEther(needed)} ETH (${formatEther(amount)} ETH plus the network fee of up to ${formatEther(maxFee)} ETH), and the wallet has ${formatEther(balance)} ETH.`,
+    message: `Not enough ETH. This transfer needs up to ${formatEther(needed)} ETH (${formatEther(amount)} ETH plus the network fee of up to ${formatEther(maxFee)} ETH), and ${balanceText}.`,
   }
 }
