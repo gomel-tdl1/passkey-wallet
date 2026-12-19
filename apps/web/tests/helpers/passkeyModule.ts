@@ -8,5 +8,6 @@ export function withMockedPasskeys<T extends object>(actual: T) {
     isPasskeySupported: vi.fn(() => true),
     createPasskey: vi.fn(),
     signChallenge: vi.fn(),
+    signOperation: vi.fn(),
   }
 }
