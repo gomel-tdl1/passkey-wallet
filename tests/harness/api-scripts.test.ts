@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
+import { PROJECT_ROOT } from '../helpers/project-root.ts'
 
-const apiPackagePath = resolve(import.meta.dirname, '../../apps/api/package.json')
+const apiPackagePath = resolve(PROJECT_ROOT, 'apps/api/package.json')
 const apiPackage = JSON.parse(readFileSync(apiPackagePath, 'utf8')) as {
   scripts: Record<string, string>
 }
