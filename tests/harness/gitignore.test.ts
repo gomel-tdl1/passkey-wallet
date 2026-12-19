@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
-import { PROJECT_ROOT as projectRoot } from '../helpers/project-root.ts'
+import { PROJECT_ROOT } from '../helpers/project-root.ts'
 
 // git check-ignore exits 0 when the path is ignored and 1 when it is not.
 // Only this repository's rules count, even for tracked files, so the developer's global ignore file is off.

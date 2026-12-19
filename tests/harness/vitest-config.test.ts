@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { PROJECT_ROOT as projectRoot } from '../helpers/project-root.ts'
+import { PROJECT_ROOT } from '../helpers/project-root.ts'
 
 let root: string
 
