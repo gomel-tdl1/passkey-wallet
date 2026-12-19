@@ -136,6 +136,8 @@ layout should scale as the web app grows.
 
 **Branch:** `task/002-6-web-send`
 
+- [x] **Done 2026-12-19:** merged in pull request #16.
+
 - Built in the Feature-Sliced layout from Task 5b: the features `fund-wallet` and `send-transfer`,
   with balance and transfer calls in `entities/`.
 - Chain reads (balance, nonce from the EntryPoint, whether the wallet has code) go from the page
