@@ -1,10 +1,9 @@
 import type { Address } from 'viem'
-import type { Clock } from '../common/clock.ts'
+import { type Clock, MS_PER_MINUTE } from '../common/clock.ts'
 import type { ProviderResult } from './provider.ts'
 
 // Answers are kept in memory for 10 minutes (spec 003, "kept in memory for 10 minutes").
 const MINUTES_KEPT = 10
-const MS_PER_MINUTE = 60_000
 const ANSWER_LIFETIME_MS = MINUTES_KEPT * MS_PER_MINUTE
 
 type StoredAnswer = { result: ProviderResult; storedAt: number }

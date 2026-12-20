@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { Address } from 'viem'
 import { z } from 'zod'
 import { CONFIG, type Config } from '../config.ts'
-import type { ProviderResult, ScamProvider } from './provider.ts'
+import { type ProviderResult, type ScamProvider, UNAVAILABLE } from './provider.ts'
 
 // Plain reasons for the flags GoPlus sets. A flag missing here still shows up, as
 // "Reported by GoPlus: {field}", so a new GoPlus field is never hidden.
@@ -39,8 +39,6 @@ const NOT_FLAG_KEYS = new Set(['data_source', 'contract_address', MALICIOUS_CONT
 const GOPLUS_SOURCE = 'GoPlus'
 const DIGITS_ONLY = /^\d+$/
 const TRAILING_SLASHES = /\/+$/
-
-const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
 
 const envelopeSchema = z.object({ code: z.number(), result: z.unknown() })
 

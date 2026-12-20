@@ -11,5 +11,8 @@ export type ProviderResult =
   | { status: 'not_reported' }
   | { status: 'unavailable' }
 
+// The answer for a provider that could not be asked or did not answer in time.
+export const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
+
 // The list of every provider the scam check asks.
 export const SCAM_PROVIDERS = Symbol('SCAM_PROVIDERS')

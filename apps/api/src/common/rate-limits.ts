@@ -1,6 +1,8 @@
+import { MS_PER_MINUTE } from './clock.ts'
+
 // Requests allowed per IP address and minute. Creating wallets and sending are stricter, as section 9
 // of the system design asks. Scam checks have their own limit (spec 003).
-const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_WINDOW_MS = MS_PER_MINUTE
 
 export const DEFAULT_REQUESTS_PER_MINUTE = 60
 export const WALLET_CREATIONS_PER_MINUTE = 10

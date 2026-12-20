@@ -3,11 +3,10 @@ import type { Address } from 'viem'
 import { CLOCK, type Clock } from '../common/clock.ts'
 import { ProviderAnswerCache } from './answer-cache.ts'
 import { decide, type NamedProviderResult, type ScamCheckOutcome } from './decide.ts'
-import { type ProviderResult, SCAM_PROVIDERS, type ScamProvider } from './provider.ts'
+import { type ProviderResult, SCAM_PROVIDERS, type ScamProvider, UNAVAILABLE } from './provider.ts'
 
 // A provider that has not answered after 3 seconds counts as unavailable (spec 003).
 const PROVIDER_TIMEOUT_MS = 3_000
-const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
 
 // Asks every provider at the same time and decides the answer. Every provider is asked, so a
 // slow or broken one only costs its own answer.
