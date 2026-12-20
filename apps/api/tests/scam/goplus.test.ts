@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import type { IncomingMessage } from 'node:http'
 import type { Address } from 'viem'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GoPlusProvider } from '../../src/scam/goplus.ts'
@@ -23,6 +24,17 @@ async function checkServing(body: string, status = 200) {
     response.end(body)
   })
   return providerFor(baseUrl).check(ADDRESS)
+}
+
+// Serves the recorded answer and keeps the request, for tests about what the provider sends.
+async function serveRecordingRequest() {
+  const received: { request?: IncomingMessage } = {}
+  const baseUrl = await serve((request, response) => {
+    received.request = request
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(recordedAnswer))
+  })
+  return { baseUrl, received }
 }
 
 // A GoPlus answer in which every flag is "0". A test sets only the fields it is about.
@@ -56,50 +68,31 @@ describe('GoPlusProvider', () => {
   })
 
   it('asks GoPlus with GET, the address in the path, and no query or key', async () => {
-    let received: { method?: string; url?: string; authorization?: string } = {}
-    const baseUrl = await serve((request, response) => {
-      received = {
-        method: request.method,
-        url: request.url,
-        authorization: request.headers.authorization,
-      }
-      response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify(recordedAnswer))
-    })
+    const { baseUrl, received } = await serveRecordingRequest()
 
     await providerFor(baseUrl).check(ADDRESS)
 
-    expect(received.method).toBe('GET')
-    expect(received.url).toBe(`/api/v1/address_security/${ADDRESS}`)
-    expect(received.url).not.toContain('chain_id')
-    expect(received.authorization).toBeUndefined()
+    expect(received.request?.method).toBe('GET')
+    expect(received.request?.url).toBe(`/api/v1/address_security/${ADDRESS}`)
+    expect(received.request?.url).not.toContain('chain_id')
+    expect(received.request?.headers.authorization).toBeUndefined()
   })
 
   it('does not double the slash when GOPLUS_URL ends in one', async () => {
-    let receivedPath: string | undefined
-    const baseUrl = await serve((request, response) => {
-      receivedPath = request.url
-      response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify(recordedAnswer))
-    })
+    const { baseUrl, received } = await serveRecordingRequest()
 
     const result = await providerFor(`${baseUrl}/`).check(ADDRESS)
 
-    expect(receivedPath).toBe(`/api/v1/address_security/${ADDRESS}`)
+    expect(received.request?.url).toBe(`/api/v1/address_security/${ADDRESS}`)
     expect(result).toMatchObject({ status: 'flagged' })
   })
 
   it('keeps a path in GOPLUS_URL in front of the GoPlus path', async () => {
-    let receivedPath: string | undefined
-    const baseUrl = await serve((request, response) => {
-      receivedPath = request.url
-      response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify(recordedAnswer))
-    })
+    const { baseUrl, received } = await serveRecordingRequest()
 
     await providerFor(`${baseUrl}/goplus`).check(ADDRESS)
 
-    expect(receivedPath).toBe(`/goplus/api/v1/address_security/${ADDRESS}`)
+    expect(received.request?.url).toBe(`/goplus/api/v1/address_security/${ADDRESS}`)
   })
 
   it('reports not_reported when no flag is set and the count is 0', async () => {
