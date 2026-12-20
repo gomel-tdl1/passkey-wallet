@@ -28,8 +28,8 @@ export const GOPLUS_REASONS: Record<string, string> = {
 
 // GoPlus's code for a usable answer. Any other code means the answer cannot be used.
 const GOPLUS_OK_CODE = 1
-// GoPlus sets a flag to "1" when it reports the address for that reason. Some answers send the
-// number 1, so both count.
+// GoPlus sends "1" for a set flag. The number 1 counts too, so a change in its format cannot hide
+// a report as not_reported.
 const FLAG_VALUES: ReadonlySet<unknown> = new Set(['1', 1])
 const MALICIOUS_CONTRACTS_KEY = 'number_of_malicious_contracts_created'
 const NO_MALICIOUS_CONTRACTS = 0
