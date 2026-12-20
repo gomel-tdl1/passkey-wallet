@@ -26,7 +26,7 @@ with the reason and the source. The visitor can still send after ticking "I unde
    - **GoPlus:** `GET https://api.gopluslabs.io/api/v1/address_security/{address}`, with no API
      key and no `chain_id` (see "Calls I made"). The base URL is a setting, `GOPLUS_URL`, in
      `env.example`.
-     - `code` 1 and any flag equal to `"1"`, or `number_of_malicious_contracts_created` above 0:
+     - `code` 1 and any flag equal to `"1"` or the number 1, or `number_of_malicious_contracts_created` above 0:
        `flagged`. Each flag becomes one plain reason from a single table, for example
        `stealing_attack` → "Reported for stealing attacks". `contract_address` is not a flag.
      - `code` 1 and no flag: `not_reported`.
