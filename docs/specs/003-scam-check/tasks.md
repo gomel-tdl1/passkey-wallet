@@ -88,6 +88,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 **Branch:** `task/003-2-goplus`
 
+- [x] **Done 2026-12-20:** merged in pull request #20.
+
 - `GOPLUS_URL` in `config.ts` and `env.example`, read only by the GoPlus provider.
 - `apps/api/src/scam/goplus.ts`: calls GoPlus, parses the answer with Zod, and maps it with the
   spec's rules. One table turns each known flag into a plain reason, for example `stealing_attack`
