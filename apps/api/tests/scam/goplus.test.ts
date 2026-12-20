@@ -75,6 +75,20 @@ describe('GoPlusProvider', () => {
     expect(received.authorization).toBeUndefined()
   })
 
+  it('does not double the slash when GOPLUS_URL ends in one', async () => {
+    let receivedPath: string | undefined
+    const baseUrl = await serve((request, response) => {
+      receivedPath = request.url
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify(recordedAnswer))
+    })
+
+    const result = await providerFor(`${baseUrl}/`).check(ADDRESS)
+
+    expect(receivedPath).toBe(`/api/v1/address_security/${ADDRESS}`)
+    expect(result).toMatchObject({ status: 'flagged' })
+  })
+
   it('reports not_reported when no flag is set and the count is 0', async () => {
     const result = await checkServing(JSON.stringify(quietAnswer({ data_source: '' })))
 
@@ -135,6 +149,33 @@ describe('GoPlusProvider', () => {
     expect(result).toEqual({ status: 'not_reported' })
   })
 
+  it('counts a flag given as the number 1 as set', async () => {
+    const result = await checkServing(
+      JSON.stringify(quietAnswer({ sanctioned: 1, data_source: 'SlowMist' })),
+    )
+
+    expect(result).toEqual({
+      status: 'flagged',
+      reasons: ['On a sanctions list'],
+      sources: ['SlowMist'],
+    })
+  })
+
+  it('shows a field named like an Object method as an unknown flag', async () => {
+    const result = await checkServing(JSON.stringify(quietAnswer({ constructor: '1' })))
+
+    expect(result).toMatchObject({
+      status: 'flagged',
+      reasons: ['Reported by GoPlus: constructor'],
+    })
+  })
+
+  it('does not count data_source as a flag, even when it is "1"', async () => {
+    const result = await checkServing(JSON.stringify(quietAnswer({ data_source: '1' })))
+
+    expect(result).toEqual({ status: 'not_reported' })
+  })
+
   it('uses GoPlus as the source when data_source is empty', async () => {
     const result = await checkServing(
       JSON.stringify(quietAnswer({ stealing_attack: '1', data_source: '' })),
@@ -174,6 +215,18 @@ describe('GoPlusProvider', () => {
 
   it('is unavailable when GoPlus answers with HTTP 500', async () => {
     const result = await checkServing('internal error', 500)
+
+    expect(result).toEqual({ status: 'unavailable' })
+  })
+
+  it('is unavailable when GoPlus answers with HTTP 500 and a valid answer body', async () => {
+    const result = await checkServing(JSON.stringify(recordedAnswer), 500)
+
+    expect(result).toEqual({ status: 'unavailable' })
+  })
+
+  it('is unavailable when GoPlus answers with HTTP 429 and a valid answer body', async () => {
+    const result = await checkServing(JSON.stringify(recordedAnswer), 429)
 
     expect(result).toEqual({ status: 'unavailable' })
   })
