@@ -4,6 +4,7 @@ import { loadConfig } from '../src/config.ts'
 const databaseUrl = 'postgres://passkey:fake-password@127.0.0.1:5432/passkey_wallet'
 const rpcUrl = 'https://rpc.example.invalid/secret-key-123'
 const bundlerUrl = 'https://bundler.example.invalid/rpc'
+const goplusUrl = 'https://goplus.example.invalid'
 
 describe('loadConfig', () => {
   it('names the missing DATABASE_URL and does not print the other values', () => {
@@ -24,6 +25,7 @@ describe('loadConfig', () => {
       DATABASE_URL: databaseUrl,
       SEPOLIA_RPC_URL: rpcUrl,
       BUNDLER_URL: bundlerUrl,
+      GOPLUS_URL: goplusUrl,
     })
 
     expect(config.apiPort).toBe(3001)
@@ -36,6 +38,7 @@ describe('loadConfig', () => {
       DATABASE_URL: databaseUrl,
       SEPOLIA_RPC_URL: rpcUrl,
       BUNDLER_URL: bundlerUrl,
+      GOPLUS_URL: goplusUrl,
       API_PORT: '4010',
     })
 
@@ -58,8 +61,31 @@ describe('loadConfig', () => {
       DATABASE_URL: databaseUrl,
       SEPOLIA_RPC_URL: rpcUrl,
       BUNDLER_URL: bundlerUrl,
+      GOPLUS_URL: goplusUrl,
     })
 
     expect(config.bundlerUrl).toBe(bundlerUrl)
+  })
+
+  it('names a missing GOPLUS_URL', () => {
+    let message = ''
+    try {
+      loadConfig({ DATABASE_URL: databaseUrl, SEPOLIA_RPC_URL: rpcUrl, BUNDLER_URL: bundlerUrl })
+    } catch (error) {
+      message = (error as Error).message
+    }
+
+    expect(message).toContain('GOPLUS_URL')
+  })
+
+  it('reads GOPLUS_URL as the GoPlus address', () => {
+    const config = loadConfig({
+      DATABASE_URL: databaseUrl,
+      SEPOLIA_RPC_URL: rpcUrl,
+      BUNDLER_URL: bundlerUrl,
+      GOPLUS_URL: goplusUrl,
+    })
+
+    expect(config.goplusUrl).toBe(goplusUrl)
   })
 })
