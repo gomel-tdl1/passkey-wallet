@@ -38,6 +38,7 @@ const NOT_FLAG_KEYS = new Set(['data_source', 'contract_address', MALICIOUS_CONT
 // Used when GoPlus names no source, so the visitor still sees who said it.
 const GOPLUS_SOURCE = 'GoPlus'
 const DIGITS_ONLY = /^\d+$/
+const TRAILING_SLASHES = /\/+$/
 
 const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
 
@@ -62,7 +63,8 @@ export class GoPlusProvider implements ScamProvider {
   private readonly baseUrl: string
 
   constructor(@Inject(CONFIG) config: Config) {
-    this.baseUrl = config.goplusUrl
+    // Removed once here, so a "/" typed after the address cannot become "//" in the request.
+    this.baseUrl = config.goplusUrl.replace(TRAILING_SLASHES, '')
   }
 
   // The service applies the 3-second timeout to every provider, so this call has none.
@@ -75,9 +77,7 @@ export class GoPlusProvider implements ScamProvider {
   // Only the address goes in the path: no chain_id and no key (spec 003, "Calls I made").
   private async fetchBody(address: Address): Promise<unknown> {
     try {
-      // A path that starts with "/" replaces any path in GOPLUS_URL, so a trailing "/" cannot double.
-      const url = new URL(`/api/v1/address_security/${address}`, this.baseUrl)
-      const response = await fetch(url)
+      const response = await fetch(`${this.baseUrl}/api/v1/address_security/${address}`)
       if (!response.ok) return undefined
       return await response.json()
     } catch {
