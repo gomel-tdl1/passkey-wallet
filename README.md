@@ -48,6 +48,8 @@ Never paste a key or the contents of `.env` into an issue, a log, or a chat.
 
    `BUNDLER_URL` can stay as it is. It is a public endpoint that needs no key.
 
+   `GOPLUS_URL` can stay as it is too. It is GoPlus's public scam-report endpoint and needs no key.
+
 3. Create `apps/web/.env` with one line. Vite reads this file, and it does not read the root
    `.env`:
 

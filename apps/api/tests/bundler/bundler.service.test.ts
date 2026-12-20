@@ -1,24 +1,14 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { IncomingMessage } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BundlerUnreachableError, HttpBundlerService } from '../../src/bundler/bundler.service.ts'
 import { testConfig } from '../helpers/config.ts'
+import { closeServers, serve } from '../helpers/http.ts'
 
-// Every server here listens on 127.0.0.1 only. No test reaches a real bundler.
-const servers: Server[] = []
+// No test reaches a real bundler. The servers are local, see helpers/http.ts.
+const RPC_PATH = '/rpc'
 
-type Handler = (request: IncomingMessage, response: ServerResponse) => void
-
-async function serve(handler: Handler): Promise<string> {
-  const server = createServer(handler)
-  servers.push(server)
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address() as AddressInfo
-  return `http://127.0.0.1:${port}/rpc`
-}
-
-function serviceFor(bundlerUrl: string, timeoutMs?: number): HttpBundlerService {
-  const service = new HttpBundlerService({ ...testConfig, bundlerUrl })
+function serviceFor(baseUrl: string, timeoutMs?: number): HttpBundlerService {
+  const service = new HttpBundlerService({ ...testConfig, bundlerUrl: `${baseUrl}${RPC_PATH}` })
   if (timeoutMs !== undefined) service.timeoutMs = timeoutMs
   return service
 }
@@ -33,12 +23,7 @@ function readBody(request: IncomingMessage): Promise<string> {
   })
 }
 
-afterEach(async () => {
-  for (const server of servers.splice(0)) {
-    server.closeAllConnections()
-    await new Promise<void>((resolve) => server.close(() => resolve()))
-  }
-})
+afterEach(closeServers)
 
 describe('HttpBundlerService', () => {
   it('sends a JSON-RPC request and returns the result', async () => {
@@ -108,8 +93,7 @@ describe('HttpBundlerService', () => {
   it('throws BundlerUnreachableError when nothing listens at the address', async () => {
     const url = await serve((_request, response) => response.end())
     // Stop the server first, so its port is closed when the request is made.
-    const server = servers.pop()
-    await new Promise<void>((resolve) => server?.close(() => resolve()))
+    await closeServers()
 
     await expect(serviceFor(url).request('eth_chainId', [])).rejects.toBeInstanceOf(
       BundlerUnreachableError,
