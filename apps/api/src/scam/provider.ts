@@ -3,7 +3,8 @@ import type { Address } from 'viem'
 // One source of scam reports. Each provider answers for one address.
 export interface ScamProvider {
   name: string
-  check(address: Address): Promise<ProviderResult>
+  // The signal fires when the service's timeout is up. A provider should then stop its outside request.
+  check(address: Address, signal: AbortSignal): Promise<ProviderResult>
 }
 
 export type ProviderResult =

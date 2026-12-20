@@ -43,14 +43,16 @@ export class ScamChecksService {
 
   // The timer is cleared in finally, so no timer is left behind once the provider answers.
   private async ask(provider: ScamProvider, address: Address): Promise<ProviderResult> {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<ProviderResult>((resolve) => {
-      timer = setTimeout(() => resolve(UNAVAILABLE), PROVIDER_TIMEOUT_MS)
+    // The timeout aborts the signal, which cancels the provider's outside request.
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS)
+    const aborted = new Promise<ProviderResult>((resolve) => {
+      controller.signal.addEventListener('abort', () => resolve(UNAVAILABLE), { once: true })
     })
     // An async function turns a synchronous throw into a rejection, which counts as unavailable.
-    const answer = async () => provider.check(address)
+    const answer = async () => provider.check(address, controller.signal)
     try {
-      return await Promise.race([answer().catch(() => UNAVAILABLE), timeout])
+      return await Promise.race([answer().catch(() => UNAVAILABLE), aborted])
     } finally {
       clearTimeout(timer)
     }

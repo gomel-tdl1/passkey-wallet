@@ -65,21 +65,22 @@ export class GoPlusProvider implements ScamProvider {
     this.baseUrl = config.goplusUrl.replace(TRAILING_SLASHES, '')
   }
 
-  // The service applies the 3-second timeout to every provider, so this call has none.
-  async check(address: Address): Promise<ProviderResult> {
-    const body = await this.fetchBody(address)
+  // The service applies the 3-second timeout and aborts the signal when it is up,
+  // so this call has no timeout of its own.
+  async check(address: Address, signal: AbortSignal): Promise<ProviderResult> {
+    const body = await this.fetchBody(address, signal)
     if (body === undefined) return UNAVAILABLE
     return answerToResult(body)
   }
 
   // Only the address goes in the path: no chain_id and no key (spec 003, "Calls I made").
-  private async fetchBody(address: Address): Promise<unknown> {
+  private async fetchBody(address: Address, signal: AbortSignal): Promise<unknown> {
     try {
-      const response = await fetch(`${this.baseUrl}/api/v1/address_security/${address}`)
+      const response = await fetch(`${this.baseUrl}/api/v1/address_security/${address}`, { signal })
       if (!response.ok) return undefined
       return await response.json()
     } catch {
-      // A network error, or a body that is not JSON.
+      // A network error, an aborted request (the timeout), or a body that is not JSON.
       return undefined
     }
   }
