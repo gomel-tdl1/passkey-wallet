@@ -10,3 +10,8 @@ export const FLAGGED_FOR_PHISHING: ProviderResult = {
 }
 export const NOT_REPORTED: ProviderResult = { status: 'not_reported' }
 export const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
+
+// A signal that is never aborted, for calls that do not test cancellation.
+export function notAborted(): AbortSignal {
+  return new AbortController().signal
+}

@@ -38,6 +38,36 @@ describe('ScamChecksService', () => {
     expect(outcome).toEqual({ decision: 'unknown', findings: [], unavailable: ['GoPlus'] })
   })
 
+  it("aborts the provider's signal at exactly 3 seconds", async () => {
+    vi.useFakeTimers()
+    const goplus = silentProvider('GoPlus')
+    const demo = new FakeScamProvider('Demo list', NOT_REPORTED)
+    const service = new ScamChecksService([goplus, demo], new FakeClock())
+    let outcome: ScamCheckOutcome | undefined
+    service.check(SAMPLE_ADDRESS).then((answer) => {
+      outcome = answer
+    })
+    const signal = goplus.signals[0]
+
+    await vi.advanceTimersByTimeAsync(2_999)
+    expect(signal?.aborted).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signal?.aborted).toBe(true)
+    expect(outcome).toEqual({ decision: 'unknown', findings: [], unavailable: ['GoPlus'] })
+  })
+
+  it('does not abort the signal of a provider that answers in time', async () => {
+    const goplus = new FakeScamProvider('GoPlus', NOT_REPORTED)
+    const demo = new FakeScamProvider('Demo list', NOT_REPORTED)
+    const service = new ScamChecksService([goplus, demo], new FakeClock())
+
+    await service.check(SAMPLE_ADDRESS)
+
+    expect(goplus.signals[0]?.aborted).toBe(false)
+    expect(demo.signals[0]?.aborted).toBe(false)
+  })
+
   it('leaves no timer behind when every provider answers', async () => {
     vi.useFakeTimers()
     const goplus = new FakeScamProvider('GoPlus', NOT_REPORTED)

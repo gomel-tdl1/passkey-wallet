@@ -97,16 +97,19 @@ export class FakeBundler extends BundlerService {
 export class FakeScamProvider implements ScamProvider {
   readonly name: string
   readonly checked: Address[] = []
-  answer: (address: Address) => Promise<ProviderResult>
+  // Every signal that check received, so a test can see whether it was aborted.
+  readonly signals: AbortSignal[] = []
+  answer: (address: Address, signal: AbortSignal) => Promise<ProviderResult>
 
   constructor(name: string, result: ProviderResult) {
     this.name = name
     this.answer = async () => result
   }
 
-  check(address: Address): Promise<ProviderResult> {
+  check(address: Address, signal: AbortSignal): Promise<ProviderResult> {
     this.checked.push(address)
-    return this.answer(address)
+    this.signals.push(signal)
+    return this.answer(address, signal)
   }
 }
 
