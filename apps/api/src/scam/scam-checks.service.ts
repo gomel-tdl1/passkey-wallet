@@ -31,12 +31,15 @@ export class ScamChecksService {
   // A cached answer is returned as it is. Only a fresh answer is stored, so its 10 minutes
   // start when the provider answered, not when it was last read.
   private async resultFrom(provider: ScamProvider, address: Address): Promise<NamedProviderResult> {
-    const cached = this.cache.get(provider.name, address)
-    if (cached) return { provider: provider.name, result: cached }
+    const result =
+      this.cache.get(provider.name, address) ?? (await this.askAndStore(provider, address))
+    return { provider: provider.name, result }
+  }
 
+  private async askAndStore(provider: ScamProvider, address: Address): Promise<ProviderResult> {
     const fresh = await this.ask(provider, address)
     this.cache.set(provider.name, address, fresh)
-    return { provider: provider.name, result: fresh }
+    return fresh
   }
 
   // The timer is cleared in finally, so no timer is left behind once the provider answers.
