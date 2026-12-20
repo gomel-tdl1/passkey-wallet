@@ -28,8 +28,9 @@ export const GOPLUS_REASONS: Record<string, string> = {
 
 // GoPlus's code for a usable answer. Any other code means the answer cannot be used.
 const GOPLUS_OK_CODE = 1
-// GoPlus sets a flag to this value when it reports the address for that reason.
-const FLAG_VALUE = '1'
+// GoPlus sets a flag to "1" when it reports the address for that reason. Some answers send the
+// number 1, so both count.
+const FLAG_VALUES: ReadonlySet<unknown> = new Set(['1', 1])
 const MALICIOUS_CONTRACTS_KEY = 'number_of_malicious_contracts_created'
 const NO_MALICIOUS_CONTRACTS = 0
 // Fields that describe the answer rather than report a reason, so they are never flags.
@@ -74,7 +75,9 @@ export class GoPlusProvider implements ScamProvider {
   // Only the address goes in the path: no chain_id and no key (spec 003, "Calls I made").
   private async fetchBody(address: Address): Promise<unknown> {
     try {
-      const response = await fetch(`${this.baseUrl}/api/v1/address_security/${address}`)
+      // A path that starts with "/" replaces any path in GOPLUS_URL, so a trailing "/" cannot double.
+      const url = new URL(`/api/v1/address_security/${address}`, this.baseUrl)
+      const response = await fetch(url)
       if (!response.ok) return undefined
       return await response.json()
     } catch {
@@ -101,7 +104,7 @@ function resultToProviderResult(result: GoPlusResult): ProviderResult {
 
 function flagReasons(result: GoPlusResult): string[] {
   return Object.keys(result)
-    .filter((key) => !NOT_FLAG_KEYS.has(key) && result[key] === FLAG_VALUE)
+    .filter((key) => !NOT_FLAG_KEYS.has(key) && FLAG_VALUES.has(result[key]))
     .map(reasonFor)
 }
 
