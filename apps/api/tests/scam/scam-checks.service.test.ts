@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ScamCheckOutcome } from '../../src/scam/decide.ts'
 import type { ProviderResult } from '../../src/scam/provider.ts'
 import { ScamChecksService } from '../../src/scam/scam-checks.service.ts'
-import { FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
+import { deferred, FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
 import { FLAGGED_FOR_PHISHING, NOT_REPORTED, SAMPLE_ADDRESS } from '../helpers/scam.ts'
 
 const DEMO_FLAG: ProviderResult = {
@@ -52,27 +52,21 @@ describe('ScamChecksService', () => {
   it('lists findings in the order the providers are registered, not the order they answer', async () => {
     const goplus = new FakeScamProvider('GoPlus', FLAGGED_FOR_PHISHING)
     const demo = new FakeScamProvider('Demo list', DEMO_FLAG)
-    let releaseGoplus: () => void = () => {}
-    const goplusMayAnswer = new Promise<void>((resolve) => {
-      releaseGoplus = resolve
-    })
+    const goplusMayAnswer = deferred()
     goplus.answer = async () => {
-      await goplusMayAnswer
+      await goplusMayAnswer.promise
       return FLAGGED_FOR_PHISHING
     }
-    let markDemoAsked: () => void = () => {}
-    const demoAsked = new Promise<void>((resolve) => {
-      markDemoAsked = resolve
-    })
+    const demoAsked = deferred()
     demo.answer = async () => {
-      markDemoAsked()
+      demoAsked.resolve()
       return DEMO_FLAG
     }
     const service = new ScamChecksService([goplus, demo], new FakeClock())
 
     const pending = service.check(SAMPLE_ADDRESS)
-    await demoAsked
-    releaseGoplus()
+    await demoAsked.promise
+    goplusMayAnswer.resolve()
     const outcome = await pending
 
     expect(outcome.findings[0]?.provider).toBe('GoPlus')

@@ -4,6 +4,15 @@ import { ChainService } from '../../src/chain/chain.service.ts'
 import type { Clock } from '../../src/common/clock.ts'
 import type { ProviderResult, ScamProvider } from '../../src/scam/provider.ts'
 
+// A promise that a test resolves by hand, so the order of events in a test is fixed.
+export function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 // Lets `parties` callers wait for each other: every call waits until all of them have arrived.
 export function barrier(parties: number): () => Promise<void> {
   let arrived = 0

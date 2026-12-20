@@ -6,7 +6,7 @@ import { GoPlusProvider } from '../../src/scam/goplus.ts'
 import type { ProviderResult, ScamProvider } from '../../src/scam/provider.ts'
 import { closeApps, getScamCheck, startApp } from '../helpers/app.ts'
 import { testConfig } from '../helpers/config.ts'
-import { barrier, FakeChain, FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
+import { barrier, deferred, FakeChain, FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
 import { closeServers, serve } from '../helpers/http.ts'
 import { FLAGGED_FOR_PHISHING, NOT_REPORTED, SAMPLE_ADDRESS, UNAVAILABLE } from '../helpers/scam.ts'
 
@@ -117,12 +117,9 @@ describe('GET /scam-checks/:address: decisions', () => {
 
   it('says unknown when a provider does not answer within 3 seconds', async () => {
     const { goplus, providers } = providerPair(NOT_REPORTED, NOT_REPORTED)
-    let markAsked: () => void = () => {}
-    const asked = new Promise<void>((resolve) => {
-      markAsked = resolve
-    })
+    const asked = deferred()
     goplus.answer = () => {
-      markAsked()
+      asked.resolve()
       return new Promise<ProviderResult>(() => {})
     }
     const { server } = await start(providers)
@@ -132,7 +129,7 @@ describe('GET /scam-checks/:address: decisions', () => {
     const done = getScamCheck(server, SAMPLE_ADDRESS).then((answer) => {
       response = answer
     })
-    await asked
+    await asked.promise
     await vi.advanceTimersByTimeAsync(3_000)
     await done
 
