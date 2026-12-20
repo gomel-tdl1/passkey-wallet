@@ -89,6 +89,19 @@ describe('GoPlusProvider', () => {
     expect(result).toMatchObject({ status: 'flagged' })
   })
 
+  it('keeps a path in GOPLUS_URL in front of the GoPlus path', async () => {
+    let receivedPath: string | undefined
+    const baseUrl = await serve((request, response) => {
+      receivedPath = request.url
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify(recordedAnswer))
+    })
+
+    await providerFor(`${baseUrl}/goplus`).check(ADDRESS)
+
+    expect(receivedPath).toBe(`/goplus/api/v1/address_security/${ADDRESS}`)
+  })
+
   it('reports not_reported when no flag is set and the count is 0', async () => {
     const result = await checkServing(JSON.stringify(quietAnswer({ data_source: '' })))
 
