@@ -1,6 +1,8 @@
 import type { Address, Hex } from 'viem'
 import { BundlerService, type JsonRpcResponse } from '../../src/bundler/bundler.service.ts'
 import { ChainService } from '../../src/chain/chain.service.ts'
+import type { Clock } from '../../src/common/clock.ts'
+import type { ProviderResult, ScamProvider } from '../../src/scam/provider.ts'
 
 // Lets `parties` callers wait for each other: every call waits until all of them have arrived.
 export function barrier(parties: number): () => Promise<void> {
@@ -79,5 +81,35 @@ export class FakeBundler extends BundlerService {
     const previous = this.answer
     this.answer = async (called, params) =>
       called === method ? answer(params) : previous(called, params)
+  }
+}
+
+// Replaces a scam provider. It records every address asked, and `answer` decides the reply.
+export class FakeScamProvider implements ScamProvider {
+  readonly name: string
+  readonly checked: Address[] = []
+  answer: (address: Address) => Promise<ProviderResult>
+
+  constructor(name: string, result: ProviderResult) {
+    this.name = name
+    this.answer = async () => result
+  }
+
+  check(address: Address): Promise<ProviderResult> {
+    this.checked.push(address)
+    return this.answer(address)
+  }
+}
+
+// A clock that only moves when a test says so.
+export class FakeClock implements Clock {
+  time = 0
+
+  now(): number {
+    return this.time
+  }
+
+  advance(ms: number): void {
+    this.time += ms
   }
 }
