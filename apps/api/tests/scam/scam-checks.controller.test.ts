@@ -271,7 +271,7 @@ describe('GET /scam-checks/:address: input and limits', () => {
     const { server } = await start(providers)
 
     for (let i = 0; i < 30; i++) {
-      expect((await getScamCheck(server, ADDRESS)).status).not.toBe(429)
+      expect((await getScamCheck(server, ADDRESS)).status).toBe(200)
     }
     expect((await getScamCheck(server, ADDRESS)).status).toBe(429)
   })
