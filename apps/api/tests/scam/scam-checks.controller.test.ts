@@ -1,5 +1,4 @@
 import type { Server } from 'node:http'
-import type { Address } from 'viem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Clock } from '../../src/common/clock.ts'
 import { DEMO_SCAM_ADDRESS, DemoListProvider } from '../../src/scam/demo-list.ts'
@@ -9,16 +8,9 @@ import { closeApps, getScamCheck, startApp } from '../helpers/app.ts'
 import { testConfig } from '../helpers/config.ts'
 import { barrier, FakeChain, FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
 import { closeServers, serve } from '../helpers/http.ts'
+import { FLAGGED_FOR_PHISHING, NOT_REPORTED, SAMPLE_ADDRESS, UNAVAILABLE } from '../helpers/scam.ts'
 
-const ADDRESS = `0x${'ab'.repeat(20)}` as Address
 const UPPER_ADDRESS = `0x${'AB'.repeat(20)}`
-const PHISHING: ProviderResult = {
-  status: 'flagged',
-  reasons: ['Reported for phishing'],
-  sources: ['SlowMist'],
-}
-const NOT_REPORTED: ProviderResult = { status: 'not_reported' }
-const UNAVAILABLE: ProviderResult = { status: 'unavailable' }
 const DEMO_FINDING = {
   provider: 'Demo list',
   reasons: ['Sample scam address for trying the warning. Sending here loses the ETH.'],
@@ -31,7 +23,7 @@ afterEach(() => vi.useRealTimers())
 
 // A fresh app with a fake chain. The clock defaults to a new one that the test can move.
 function start(scamProviders: ScamProvider[], clock: Clock = new FakeClock()) {
-  return startApp({ chain: new FakeChain(ADDRESS), scamProviders, clock })
+  return startApp({ chain: new FakeChain(SAMPLE_ADDRESS), scamProviders, clock })
 }
 
 // GoPlus first, then the demo list, as the app registers them.
@@ -49,11 +41,11 @@ async function getBody(server: Server, address: string) {
 
 describe('GET /scam-checks/:address: decisions', () => {
   it('says scam when one provider flags the address', async () => {
-    const { providers } = providerPair(PHISHING)
+    const { providers } = providerPair(FLAGGED_FOR_PHISHING)
     const { server } = await start(providers)
 
-    expect(await getBody(server, ADDRESS)).toEqual({
-      address: ADDRESS,
+    expect(await getBody(server, SAMPLE_ADDRESS)).toEqual({
+      address: SAMPLE_ADDRESS,
       decision: 'scam',
       findings: [{ provider: 'GoPlus', reasons: ['Reported for phishing'], sources: ['SlowMist'] }],
       unavailable: [],
@@ -76,8 +68,8 @@ describe('GET /scam-checks/:address: decisions', () => {
     const { providers } = providerPair(NOT_REPORTED, NOT_REPORTED)
     const { server } = await start(providers)
 
-    expect(await getBody(server, ADDRESS)).toEqual({
-      address: ADDRESS,
+    expect(await getBody(server, SAMPLE_ADDRESS)).toEqual({
+      address: SAMPLE_ADDRESS,
       decision: 'not_reported',
       findings: [],
       unavailable: [],
@@ -88,8 +80,8 @@ describe('GET /scam-checks/:address: decisions', () => {
     const { providers } = providerPair(UNAVAILABLE, NOT_REPORTED)
     const { server } = await start(providers)
 
-    expect(await getBody(server, ADDRESS)).toEqual({
-      address: ADDRESS,
+    expect(await getBody(server, SAMPLE_ADDRESS)).toEqual({
+      address: SAMPLE_ADDRESS,
       decision: 'unknown',
       findings: [],
       unavailable: ['GoPlus'],
@@ -109,14 +101,14 @@ describe('GET /scam-checks/:address: decisions', () => {
   })
 
   it('says unknown when a provider throws', async () => {
-    const { goplus, providers } = providerPair(PHISHING, NOT_REPORTED)
+    const { goplus, providers } = providerPair(FLAGGED_FOR_PHISHING, NOT_REPORTED)
     goplus.answer = async () => {
       throw new Error('GoPlus broke')
     }
     const { server } = await start(providers)
 
-    expect(await getBody(server, ADDRESS)).toEqual({
-      address: ADDRESS,
+    expect(await getBody(server, SAMPLE_ADDRESS)).toEqual({
+      address: SAMPLE_ADDRESS,
       decision: 'unknown',
       findings: [],
       unavailable: ['GoPlus'],
@@ -137,7 +129,7 @@ describe('GET /scam-checks/:address: decisions', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
     let response: Awaited<ReturnType<typeof getScamCheck>> | undefined
-    const done = getScamCheck(server, ADDRESS).then((answer) => {
+    const done = getScamCheck(server, SAMPLE_ADDRESS).then((answer) => {
       response = answer
     })
     await asked
@@ -146,7 +138,7 @@ describe('GET /scam-checks/:address: decisions', () => {
 
     expect(response?.status).toBe(200)
     expect(response?.body).toEqual({
-      address: ADDRESS,
+      address: SAMPLE_ADDRESS,
       decision: 'unknown',
       findings: [],
       unavailable: ['GoPlus'],
@@ -161,8 +153,8 @@ describe('GET /scam-checks/:address: decisions', () => {
     const goplus = new GoPlusProvider({ ...testConfig, goplusUrl: baseUrl })
     const { server } = await start([goplus, new FakeScamProvider('Demo list', NOT_REPORTED)])
 
-    expect(await getBody(server, ADDRESS)).toEqual({
-      address: ADDRESS,
+    expect(await getBody(server, SAMPLE_ADDRESS)).toEqual({
+      address: SAMPLE_ADDRESS,
       decision: 'unknown',
       findings: [],
       unavailable: ['GoPlus'],
@@ -180,7 +172,7 @@ describe('GET /scam-checks/:address: decisions', () => {
     demo.answer = waitForBoth
     const { server } = await start(providers)
 
-    const body = await getBody(server, ADDRESS)
+    const body = await getBody(server, SAMPLE_ADDRESS)
 
     expect(body.decision).toBe('not_reported')
   })
@@ -188,11 +180,11 @@ describe('GET /scam-checks/:address: decisions', () => {
 
 describe('GET /scam-checks/:address: cache', () => {
   it('does not ask GoPlus again for an answer it already has', async () => {
-    const { goplus, demo, providers } = providerPair(PHISHING, NOT_REPORTED)
+    const { goplus, demo, providers } = providerPair(FLAGGED_FOR_PHISHING, NOT_REPORTED)
     const { server } = await start(providers)
 
-    const first = await getBody(server, ADDRESS)
-    const second = await getBody(server, ADDRESS)
+    const first = await getBody(server, SAMPLE_ADDRESS)
+    const second = await getBody(server, SAMPLE_ADDRESS)
 
     expect(second).toEqual(first)
     expect(goplus.checked).toHaveLength(1)
@@ -204,8 +196,8 @@ describe('GET /scam-checks/:address: cache', () => {
     goplus.answer = async () => (goplus.checked.length === 1 ? UNAVAILABLE : NOT_REPORTED)
     const { server } = await start(providers)
 
-    await getBody(server, ADDRESS)
-    const second = await getBody(server, ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
+    const second = await getBody(server, SAMPLE_ADDRESS)
 
     expect(goplus.checked).toHaveLength(2)
     expect(second).toMatchObject({ decision: 'not_reported', unavailable: [] })
@@ -215,37 +207,37 @@ describe('GET /scam-checks/:address: cache', () => {
     const { goplus, demo, providers } = providerPair(UNAVAILABLE, NOT_REPORTED)
     const { server } = await start(providers)
 
-    await getBody(server, ADDRESS)
-    await getBody(server, ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
 
     expect(goplus.checked).toHaveLength(2)
     expect(demo.checked).toHaveLength(1)
   })
 
   it('shares one entry between upper and lower case', async () => {
-    const { goplus, providers } = providerPair(PHISHING, NOT_REPORTED)
+    const { goplus, providers } = providerPair(FLAGGED_FOR_PHISHING, NOT_REPORTED)
     const { server } = await start(providers)
 
     const first = await getBody(server, UPPER_ADDRESS)
-    const second = await getBody(server, ADDRESS)
+    const second = await getBody(server, SAMPLE_ADDRESS)
 
     expect(goplus.checked).toHaveLength(1)
     expect(first).toMatchObject({ address: UPPER_ADDRESS, decision: 'scam' })
-    expect(second).toMatchObject({ address: ADDRESS, decision: 'scam' })
+    expect(second).toMatchObject({ address: SAMPLE_ADDRESS, decision: 'scam' })
   })
 
   it('asks again once an answer is older than 10 minutes', async () => {
     const clock = new FakeClock()
-    const { goplus, providers } = providerPair(PHISHING, NOT_REPORTED)
+    const { goplus, providers } = providerPair(FLAGGED_FOR_PHISHING, NOT_REPORTED)
     const { server } = await start(providers, clock)
 
-    await getBody(server, ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
     clock.advance(599_999)
-    await getBody(server, ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
     expect(goplus.checked).toHaveLength(1)
 
     clock.advance(1)
-    await getBody(server, ADDRESS)
+    await getBody(server, SAMPLE_ADDRESS)
     expect(goplus.checked).toHaveLength(2)
   })
 })
@@ -271,8 +263,8 @@ describe('GET /scam-checks/:address: input and limits', () => {
     const { server } = await start(providers)
 
     for (let i = 0; i < 30; i++) {
-      expect((await getScamCheck(server, ADDRESS)).status).toBe(200)
+      expect((await getScamCheck(server, SAMPLE_ADDRESS)).status).toBe(200)
     }
-    expect((await getScamCheck(server, ADDRESS)).status).toBe(429)
+    expect((await getScamCheck(server, SAMPLE_ADDRESS)).status).toBe(429)
   })
 })

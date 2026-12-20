@@ -1,17 +1,10 @@
-import type { Address } from 'viem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ScamCheckOutcome } from '../../src/scam/decide.ts'
 import type { ProviderResult } from '../../src/scam/provider.ts'
 import { ScamChecksService } from '../../src/scam/scam-checks.service.ts'
 import { FakeClock, FakeScamProvider } from '../helpers/fakes.ts'
+import { FLAGGED_FOR_PHISHING, NOT_REPORTED, SAMPLE_ADDRESS } from '../helpers/scam.ts'
 
-const ADDRESS = `0x${'ab'.repeat(20)}` as Address
-const NOT_REPORTED: ProviderResult = { status: 'not_reported' }
-const GOPLUS_FLAG: ProviderResult = {
-  status: 'flagged',
-  reasons: ['Reported for phishing'],
-  sources: ['SlowMist'],
-}
 const DEMO_FLAG: ProviderResult = {
   status: 'flagged',
   reasons: ['Demo reason'],
@@ -34,7 +27,7 @@ describe('ScamChecksService', () => {
     const demo = new FakeScamProvider('Demo list', NOT_REPORTED)
     const service = new ScamChecksService([goplus, demo], new FakeClock())
     let outcome: ScamCheckOutcome | undefined
-    service.check(ADDRESS).then((answer) => {
+    service.check(SAMPLE_ADDRESS).then((answer) => {
       outcome = answer
     })
 
@@ -51,13 +44,13 @@ describe('ScamChecksService', () => {
     const demo = new FakeScamProvider('Demo list', NOT_REPORTED)
     const service = new ScamChecksService([goplus, demo], new FakeClock())
 
-    await service.check(ADDRESS)
+    await service.check(SAMPLE_ADDRESS)
 
     expect(vi.getTimerCount()).toBe(0)
   })
 
   it('lists findings in the order the providers are registered, not the order they answer', async () => {
-    const goplus = new FakeScamProvider('GoPlus', GOPLUS_FLAG)
+    const goplus = new FakeScamProvider('GoPlus', FLAGGED_FOR_PHISHING)
     const demo = new FakeScamProvider('Demo list', DEMO_FLAG)
     let releaseGoplus: () => void = () => {}
     const goplusMayAnswer = new Promise<void>((resolve) => {
@@ -65,7 +58,7 @@ describe('ScamChecksService', () => {
     })
     goplus.answer = async () => {
       await goplusMayAnswer
-      return GOPLUS_FLAG
+      return FLAGGED_FOR_PHISHING
     }
     let markDemoAsked: () => void = () => {}
     const demoAsked = new Promise<void>((resolve) => {
@@ -77,7 +70,7 @@ describe('ScamChecksService', () => {
     }
     const service = new ScamChecksService([goplus, demo], new FakeClock())
 
-    const pending = service.check(ADDRESS)
+    const pending = service.check(SAMPLE_ADDRESS)
     await demoAsked
     releaseGoplus()
     const outcome = await pending
