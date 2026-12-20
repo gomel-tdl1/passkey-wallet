@@ -15,7 +15,7 @@ with the reason and the source. The visitor can still send after ticking "I unde
    ```ts
    interface ScamProvider {
      name: string
-     check(address: Address): Promise<ProviderResult>
+     check(address: Address, signal: AbortSignal): Promise<ProviderResult>
    }
    type ProviderResult =
      | { status: 'flagged'; reasons: string[]; sources: string[] }
@@ -47,7 +47,9 @@ with the reason and the source. The visitor can still send after ticking "I unde
    | All answer, none flag it | `not_reported` |
 
 3. **`GET /scam-checks/:address`** in the API. It checks the address with Zod, runs every provider
-   at the same time with a 3-second timeout each, and returns:
+   at the same time with a 3-second timeout each. When the time is up, the
+   abort signal passed to the provider cancels its outside request, so no call to GoPlus stays
+   open. It returns:
 
    ```json
    {

@@ -59,7 +59,7 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 | Call | Reason |
 |---|---|
-| The service, not the GoPlus adapter, applies the 3-second timeout | One place for the rule, and a fake provider that never answers tests it |
+| The service, not the GoPlus adapter, applies the 3-second timeout, and passes an `AbortSignal` that cancels the provider's outside request | One place for the rule, a fake provider that never answers tests it, and no request to GoPlus stays open after the page has its answer. Added 2026-12-20 at the user's request |
 | The cache keeps each provider's answer for each address, not the whole response | When GoPlus is unavailable but the demo list answered, the next request still asks GoPlus again, as the spec asks |
 | An unknown GoPlus flag gets the reason "Reported by GoPlus: {field name}" | The spec says every flag counts and the page shows the exact reason. A new GoPlus field should not be lost |
 | The wallet page connects `check-recipient` to `send-transfer` through a prop | Feature-Sliced Design forbids one feature importing another. `send-transfer` takes an optional `useRecipientGuard` hook, and the page passes the one from `check-recipient` |
@@ -105,7 +105,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 **Branch:** `task/003-3-scam-endpoint`
 
 - `ScamChecksService` runs every registered provider at the same time, each with a 3-second
-  timeout that turns into `unavailable`, then calls `decide`.
+  timeout that turns into `unavailable`, then calls `decide`. Each provider gets an `AbortSignal`
+  that fires at the timeout, and GoPlus passes it to `fetch`, so the request is cancelled.
 - Cache in memory: each provider's `flagged` or `not_reported` answer for 10 minutes, keyed by
   provider and lower-case address. `unavailable` is never stored. The clock is injected so tests
   move it forward.
