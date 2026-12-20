@@ -4,6 +4,7 @@ import type { Address } from 'viem'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GoPlusProvider } from '../../src/scam/goplus.ts'
 import { testConfig } from '../helpers/config.ts'
+import { deferred } from '../helpers/fakes.ts'
 import { closeServers, serve } from '../helpers/http.ts'
 import { notAborted } from '../helpers/scam.ts'
 
@@ -284,5 +285,38 @@ describe('GoPlusProvider', () => {
 
   it('is named GoPlus', () => {
     expect(providerFor('https://goplus.example.invalid').name).toBe('GoPlus')
+  })
+})
+
+describe('GoPlusProvider: abort signal', () => {
+  it('cancels the request when the signal is aborted, and is unavailable', async () => {
+    const requested = deferred()
+    const closed = deferred()
+    const baseUrl = await serve((_request, response) => {
+      // Never answers. 'close' on the response fires when the client gives up on the request.
+      response.on('close', closed.resolve)
+      requested.resolve()
+    })
+    const controller = new AbortController()
+
+    const pending = providerFor(baseUrl).check(ADDRESS, controller.signal)
+    await requested.promise
+    controller.abort()
+
+    expect(await pending).toEqual({ status: 'unavailable' })
+    await closed.promise
+  })
+
+  it('an already aborted signal gives unavailable, and sends no request', async () => {
+    let received = false
+    const baseUrl = await serve((_request, response) => {
+      received = true
+      response.end(JSON.stringify({ code: 1, message: 'ok', result: {} }))
+    })
+
+    const result = await providerFor(baseUrl).check(ADDRESS, AbortSignal.abort())
+
+    expect(result).toEqual({ status: 'unavailable' })
+    expect(received).toBe(false)
   })
 })
