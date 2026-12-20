@@ -72,6 +72,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 **Branch:** `task/003-1-scam-decision`
 
+- [x] **Done 2026-12-20:** merged in pull request #19.
+
 - `apps/api/src/scam/provider.ts`: `ScamProvider` and `ProviderResult` exactly as in the spec.
 - `apps/api/src/scam/demo-list.ts`: the demo list provider with the one address, matched in any
   letter case. It never answers `unavailable`.
