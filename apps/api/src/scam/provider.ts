@@ -10,3 +10,6 @@ export type ProviderResult =
   | { status: 'flagged'; reasons: string[]; sources: string[] }
   | { status: 'not_reported' }
   | { status: 'unavailable' }
+
+// The list of every provider the scam check asks.
+export const SCAM_PROVIDERS = Symbol('SCAM_PROVIDERS')
