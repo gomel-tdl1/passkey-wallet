@@ -33,6 +33,7 @@ import {
 } from '../../helpers/fakeTransferApi.ts'
 import {
   ADDRESS,
+  FEE_SHOWN,
   fillFormAndWaitForFee,
   givenChain,
   isDisabled,
@@ -165,7 +166,7 @@ it('shows a plain message when the fee cannot be worked out, and Try again works
   options.estimateFails = false
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
 })
 
 it('does not open the passkey prompt for a recipient that is not an address', async () => {
@@ -511,7 +512,7 @@ it('does not open the passkey prompt for a flagged recipient until the risk is t
   await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
   await screen.findByText(SCAM_WARNING)
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
 
   await user.type(screen.getByLabelText('Amount (ETH)'), '{Enter}')
 

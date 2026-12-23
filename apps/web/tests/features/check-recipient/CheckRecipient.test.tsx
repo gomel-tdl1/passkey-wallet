@@ -13,10 +13,10 @@ import {
   installFakeTransferApi,
 } from '../../helpers/fakeTransferApi.ts'
 import {
+  FEE_SHOWN,
   fillFormAndWaitForFee,
   givenChain,
   isDisabled,
-  MAX_FEE_ETH,
   RECIPIENT,
   renderWallet,
   SCAM_ANSWER,
@@ -62,7 +62,7 @@ function givenApi(options: FakeApiOptions = { scamCheckOf: answerFor }) {
   return api
 }
 
-function untickedBox() {
+function riskCheckbox() {
   return screen.getByRole('checkbox', { name: UNDERSTOOD }) as HTMLInputElement
 }
 
@@ -89,7 +89,7 @@ it('shows every reason and its sources, and an unticked "I understand the risk" 
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
 
   await screen.findByText(SCAM_WARNING)
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
 
   expect(screen.getByText('Reported for stealing attacks')).toBeTruthy()
   expect(screen.getByText('Reported for phishing activities')).toBeTruthy()
@@ -98,7 +98,7 @@ it('shows every reason and its sources, and an unticked "I understand the risk" 
   expect(screen.getByText('Demo list')).toBeTruthy()
   expect(screen.getByText('Sources: SlowMist, BlockSec')).toBeTruthy()
   expect(screen.getByText('Sources: Passkey Wallet demo list')).toBeTruthy()
-  expect(untickedBox().checked).toBe(false)
+  expect(riskCheckbox().checked).toBe(false)
   expect(isDisabled('Send')).toBe(true)
 })
 
@@ -109,11 +109,11 @@ it('enables Send once the risk is ticked', async () => {
   await user.type(screen.getByLabelText('Recipient'), SCAM_ADDRESS)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
   await screen.findByText(SCAM_WARNING)
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
 
-  await user.click(untickedBox())
+  await user.click(riskCheckbox())
 
-  expect(untickedBox().checked).toBe(true)
+  expect(riskCheckbox().checked).toBe(true)
   await waitFor(() => expect(isDisabled('Send')).toBe(false))
 })
 
@@ -159,7 +159,7 @@ it.each([
     await screen.findByText(UNKNOWN_MESSAGE)
     expect(api.scamChecks).toHaveLength(1)
 
-    await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+    await screen.findByText(FEE_SHOWN)
     await waitFor(() => expect(isDisabled('Send')).toBe(false))
   },
 )
@@ -172,13 +172,13 @@ it('clears the tick when the recipient changes to another flagged address', asyn
   await user.type(recipient, SCAM_ADDRESS)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
   await screen.findByText(SCAM_WARNING)
-  await user.click(untickedBox())
+  await user.click(riskCheckbox())
 
   await user.clear(recipient)
   await user.type(recipient, OTHER_SCAM_ADDRESS)
 
   await screen.findByText(SCAM_WARNING)
-  expect(untickedBox().checked).toBe(false)
+  expect(riskCheckbox().checked).toBe(false)
   expect(isDisabled('Send')).toBe(true)
 })
 
@@ -195,7 +195,7 @@ it('clears the tick when the same flagged address is typed again', async () => {
   await user.type(recipient, SCAM_ADDRESS)
 
   await screen.findByRole('checkbox', { name: UNDERSTOOD })
-  expect(untickedBox().checked).toBe(false)
+  expect(riskCheckbox().checked).toBe(false)
   expect(isDisabled('Send')).toBe(true)
 })
 

@@ -24,6 +24,7 @@ export const RECIPIENT = `0x${'11'.repeat(20)}` as const
 // The fee of the fake estimate at the fast tier: (120k + 620k + 60k) gas at 3 gwei. The 620k includes
 // the padding for the placeholder signature.
 export const MAX_FEE_ETH = '0.0024'
+export const FEE_SHOWN = new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`)
 // What the API answers for a flagged address: the GoPlus finding and the demo list finding.
 export const SCAM_ANSWER: FakeScamAnswer = {
   decision: 'scam',
@@ -82,6 +83,6 @@ export type User = ReturnType<typeof userEvent.setup>
 export async function fillFormAndWaitForFee(user: User, amount = '0.01', recipient = RECIPIENT) {
   await user.type(screen.getByLabelText('Recipient'), recipient)
   await user.type(screen.getByLabelText('Amount (ETH)'), amount)
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
   await waitFor(() => expect(isDisabled('Send')).toBe(false))
 }
