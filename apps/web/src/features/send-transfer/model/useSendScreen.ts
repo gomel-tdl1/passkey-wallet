@@ -25,6 +25,17 @@ function addressOf(recipient: string): Address | undefined {
   return check.ok ? check.address : undefined
 }
 
+// The message under the form, and what the last Send press did. The check message shows only while
+// the check is still running, so it does not stay after the check answers.
+function useFormMessage(checking: boolean) {
+  const [formMessage, setFormMessage] = useState<string>()
+  const [waitedForCheck, setWaitedForCheck] = useState(false)
+  return {
+    message: waitedForCheck && checking ? RECIPIENT_CHECKING_MESSAGE : formMessage,
+    attempt: { setFormMessage, setWaitedForCheck },
+  }
+}
+
 // The message under the form: one about the form itself, the amount, then the send's.
 function noticeOf(
   formMessage: string | undefined,
@@ -45,11 +56,11 @@ export function useSendScreen(
   const balance = useWalletBalance(wallet.address).data
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
-  const [formMessage, setFormMessage] = useState<string>()
   const form = parseTransferForm(recipient, amount)
   const quote = useTransferQuote(wallet, form.ok ? { to: form.to, value: form.value } : undefined)
   const sending = useSendTransfer(wallet, balance)
   const guard = useRecipientGuard({ address: addressOf(recipient), fillRecipient: setRecipient })
+  const messages = useFormMessage(guard.mustWait)
 
   // The amount is checked on its own, so the shortfall shows before the fee is known.
   const amountNotice = amountShortfall(
@@ -59,7 +70,7 @@ export function useSendScreen(
   )
   const feeFailed = form.ok && quote.isError
 
-  const onSend = () => sendFromForm(form, quote, sending, guard, setFormMessage)
+  const onSend = () => sendFromForm(form, quote, sending, guard, messages.attempt)
 
   return {
     sending,
@@ -68,7 +79,7 @@ export function useSendScreen(
     setRecipient,
     setAmount,
     fee: form.ok && quote.data ? feeTextOf(quote.data.maxFee) : undefined,
-    notice: noticeOf(formMessage, amountNotice, sending.state),
+    notice: noticeOf(messages.message, amountNotice, sending.state),
     feeFailed: feeFailed ? QUOTE_FAILED_MESSAGE : undefined,
     retryFee: () => void quote.refetch(),
     canSend:
@@ -89,6 +100,11 @@ function feeGate(quote: QuoteState & { data?: TransferQuote }, now: number): Fee
   return { ok: false, message: quote.isError ? undefined : FEE_UPDATING_MESSAGE }
 }
 
+type SendAttemptUi = {
+  setFormMessage: (message: string | undefined) => void
+  setWaitedForCheck: (waited: boolean) => void
+}
+
 // Sends the form's transfer, or sets the message that says why it cannot be sent yet. A blocked
 // recipient sets no message: the warning above the field already says why.
 function sendFromForm(
@@ -96,23 +112,25 @@ function sendFromForm(
   quote: QuoteState & { data?: TransferQuote },
   sending: Pick<ReturnType<typeof useSendTransfer>, 'send'>,
   guard: Pick<RecipientGuard, 'blocked' | 'mustWait'>,
-  setFormMessage: (message: string | undefined) => void,
+  ui: SendAttemptUi,
 ): void {
+  ui.setWaitedForCheck(false)
   if (!form.ok) {
-    setFormMessage(form.message)
+    ui.setFormMessage(form.message)
     return
   }
   if (guard.blocked) return
   if (guard.mustWait) {
-    setFormMessage(RECIPIENT_CHECKING_MESSAGE)
+    ui.setFormMessage(undefined)
+    ui.setWaitedForCheck(true)
     return
   }
   const gate = feeGate(quote, Date.now())
   if (!gate.ok) {
-    setFormMessage(gate.message)
+    ui.setFormMessage(gate.message)
     return
   }
-  setFormMessage(undefined)
+  ui.setFormMessage(undefined)
   void sending.send({ to: form.to, value: form.value }, gate.quote)
 }
 
