@@ -153,17 +153,15 @@ The check is advice, not protection:
 
 ## Scam check, record
 
-The first run of the scam check on `localhost`, by hand, with the steps above.
+The first run of the scam check on `localhost`, by hand.
 
 - Date: 2026-12-23.
-- Demo address `0x5Ca1Ab1e00000000000000000000000000000000`: **Try a scammer address** showed the
-  warning under **Demo list**, with its reason and source. **Send** stayed disabled until
-  **I understand the risk** was ticked.
-- Real address `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`, the address our GoPlus tests use
-  (`apps/api/tests/scam/goplus.test.ts`): the page showed the warning under **GoPlus**, with its
-  reasons and sources. The exact live reasons and sources were not written down, and GoPlus's
-  lists can change.
-- Result reported by the person who ran it: "Everything works."
+- Steps given to the person who ran it: the demo address steps above, then the real address
+  `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`, with the reasons and sources to expect. It is the
+  address our GoPlus tests use (`apps/api/tests/scam/goplus.test.ts`). GoPlus's documentation shows
+  no example address, so we used this one.
+- Result reported: "Everything works." The report did not say what each step showed, so the live
+  GoPlus reasons and sources were not written down. GoPlus's lists can change.
 
 ## Troubleshooting
 
