@@ -114,6 +114,55 @@ This uses real passkeys and real test ETH on Sepolia. Use only a small amount.
 If you leave the page, choose **Open my wallet** on the start page to open the wallet again. This
 uses your passkey.
 
+## Scam check
+
+Before Face ID, the page asks the API whether the recipient has been reported as a scam. The API
+asks GoPlus, a public scam-report service, and a small demo list of our own. The page never calls
+GoPlus itself.
+
+The API reads GoPlus's address from `GOPLUS_URL` in the root `.env`. Keep the value from
+`env.example`, `https://api.gopluslabs.io`. It needs no key. If `GOPLUS_URL` is missing, the API
+stops with "Invalid settings".
+
+To try the warning without risking ETH:
+
+1. Open your wallet and go to the **Send** section.
+2. Choose **Try a scammer address**. It fills Recipient with
+   `0x5Ca1Ab1e00000000000000000000000000000000`, the one address on our demo list. No one is
+   known to control it, so ETH sent there is lost.
+3. A red box says **This address has been reported as a scam.** Under **Demo list** it gives the
+   reason "Sample scam address for trying the warning. Sending here loses the ETH." and
+   "Sources: Passkey Wallet demo list".
+4. **Send** stays disabled until you tick **I understand the risk**. Do not send to this address.
+
+What the page can show under Recipient:
+
+- **The warning**: at least one list reported the address. It shows every reason and its sources.
+- **"We couldn't fully check this address."**: a list did not answer within 3 seconds, or the
+  check failed. You can still send.
+- **Nothing**: no list reported the address. This does not mean it is safe.
+
+The check is advice, not protection:
+
+- The API never refuses a transfer because of it, and a changed page or API could skip it.
+- New scam addresses are not in any list yet.
+- GoPlus's lists come mostly from main networks, not Sepolia. Scammers reuse addresses across
+  networks, so a report still means something here.
+- The API sends the recipient address to GoPlus, and nothing about your wallet. GoPlus sees the
+  internet address of the computer that runs the API. In a local run, that computer is yours.
+
+## Scam check, record
+
+The first run of the scam check on `localhost`, by hand.
+
+- Date: 2026-12-23.
+- Steps given to the person who ran it: the demo address steps above, then the real address
+  `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`, with the reasons and sources to expect. It is the
+  address our GoPlus tests use (`apps/api/tests/scam/goplus.test.ts`). GoPlus's documentation shows
+  no example address, so we used this one.
+- Result reported: "Everything works." The report did not say what each step showed, so the live
+  GoPlus reasons and sources were not written down. GoPlus's lists can change.
+
 ## Troubleshooting
 
 - **The API stops with "Invalid settings".** A setting is missing or not a valid URL. The message
