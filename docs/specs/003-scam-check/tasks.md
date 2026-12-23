@@ -129,6 +129,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 **Branch:** `task/003-4-web-check-recipient`
 
+- [x] **Done 2026-12-23:** merged in pull request #22.
+
 - `entities/scam-check`: `fetchScamCheck(address)` and the response type.
 - `features/check-recipient`:
   - `model/useRecipientGuard`: runs the check with TanStack Query once the recipient is a valid
