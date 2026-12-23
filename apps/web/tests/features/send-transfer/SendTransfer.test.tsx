@@ -582,3 +582,30 @@ it('removes the still-being-checked message once the check answers', async () =>
   await screen.findByText(SCAM_WARNING)
   expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull()
 })
+
+it('does not show the still-being-checked message for a new recipient that Send was not pressed for', async () => {
+  const OTHER_RECIPIENT = `0x${'44'.repeat(20)}`
+  let release!: (answer: FakeScamAnswer) => void
+  givenApi({
+    scamCheckOf: (address) =>
+      address.toLowerCase() === RECIPIENT
+        ? new Promise((resolve) => {
+            release = resolve
+          })
+        : new Promise(() => {}),
+  })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(CHECKING_MESSAGE)
+  release({ decision: 'not_reported' })
+  await waitFor(() => expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull())
+
+  const recipient = screen.getByLabelText('Recipient')
+  await user.clear(recipient)
+  await user.type(recipient, OTHER_RECIPIENT)
+  await waitFor(() => expect(api.scamChecks).toContain(OTHER_RECIPIENT))
+
+  expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull()
+})
