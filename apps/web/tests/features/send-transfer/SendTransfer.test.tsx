@@ -9,7 +9,7 @@ import {
   type WalletRecord,
 } from '@passkey-wallet/shared'
 import { newPasskey, type TestPasskey } from '@passkey-wallet/shared/testing'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { parseEther } from 'viem'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -35,6 +35,7 @@ import {
   ADDRESS,
   FEE_SHOWN,
   fillFormAndWaitForFee,
+  fillFormWithFlaggedRecipient,
   givenChain,
   isDisabled,
   MAX_FEE_ETH,
@@ -61,6 +62,7 @@ vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
 
 const TX_HASH = `0x${'ab'.repeat(32)}` as const
 const ETHERSCAN_ADDRESS_URL = `https://sepolia.etherscan.io/address/${ADDRESS}`
+const CHECKING_MESSAGE = 'The recipient is still being checked. Press Send again in a moment.'
 const SUCCEEDED_MESSAGE = 'Transfer sent.'
 const FAILED_MESSAGE = 'Transfer failed. Only the network fee was spent.'
 const NOT_SENT_MESSAGE = 'Not sent. No ETH was spent.'
@@ -539,4 +541,48 @@ it('sends without a scam check when the page gives no recipient guard', async ()
   await waitFor(() => expect(api.posts).toHaveLength(1))
   expect(api.scamChecks).toHaveLength(0)
   expect(screen.queryByRole('button', { name: 'Try a scammer address' })).toBeNull()
+})
+
+it('does not open the passkey prompt when the form is submitted for an unticked flagged recipient', async () => {
+  givenApi({ scamCheckOf: () => SCAM_ANSWER })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormWithFlaggedRecipient(user, RECIPIENT)
+
+  fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form') as HTMLFormElement)
+
+  expect(signOperation).not.toHaveBeenCalled()
+  expect(api.posts).toHaveLength(0)
+})
+
+it('does not open the passkey prompt when the form is submitted while the recipient is being checked', async () => {
+  givenApi({ scamCheckOf: () => new Promise(() => {}) })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+
+  fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form') as HTMLFormElement)
+
+  await screen.findByText(CHECKING_MESSAGE)
+  expect(signOperation).not.toHaveBeenCalled()
+})
+
+it('removes the still-being-checked message once the check answers', async () => {
+  let release!: (answer: FakeScamAnswer) => void
+  givenApi({
+    scamCheckOf: () =>
+      new Promise((resolve) => {
+        release = resolve
+      }),
+  })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(CHECKING_MESSAGE)
+
+  release(SCAM_ANSWER)
+
+  await screen.findByText(SCAM_WARNING)
+  expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull()
 })

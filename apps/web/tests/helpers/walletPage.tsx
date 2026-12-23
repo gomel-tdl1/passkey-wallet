@@ -73,6 +73,14 @@ export function renderWallet(wallet: WalletRecord) {
   )
 }
 
+// Fills in the form with a flagged recipient, and waits until its warning and the fee show.
+export async function fillFormWithFlaggedRecipient(user: User, recipient: string, amount = '0.01') {
+  await user.type(screen.getByLabelText('Recipient'), recipient)
+  await user.type(screen.getByLabelText('Amount (ETH)'), amount)
+  await screen.findByText(SCAM_WARNING)
+  await screen.findByText(FEE_SHOWN)
+}
+
 export function isDisabled(name: string): boolean {
   return (screen.getByRole('button', { name }) as HTMLButtonElement).disabled
 }
