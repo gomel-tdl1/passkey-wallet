@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { ScamCheck } from '@/entities/scam-check/index.ts'
 import { recipientViewOf } from '@/features/check-recipient/model/recipientView.ts'
 
-const ADDRESS = `0x${'11'.repeat(20)}`
+const ADDRESS = `0x${'11'.repeat(20)}` as const
 const FINDING = {
   provider: 'GoPlus',
   reasons: ['Reported for stealing attacks'],

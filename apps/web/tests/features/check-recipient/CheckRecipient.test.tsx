@@ -15,12 +15,15 @@ import {
 import {
   FEE_SHOWN,
   fillFormAndWaitForFee,
+  fillFormWithFlaggedRecipient,
   givenChain,
   isDisabled,
   RECIPIENT,
   renderWallet,
+  riskCheckbox,
   SCAM_ANSWER,
   SCAM_WARNING,
+  UNDERSTOOD,
   walletOf,
 } from '../../helpers/walletPage.tsx'
 
@@ -41,7 +44,6 @@ const OTHER_SCAM_ADDRESS = `0x${'33'.repeat(20)}` as const
 // Written out, not imported: the form must show the demo address in this exact checksum form.
 const DEMO_IN_FORM = '0x5Ca1Ab1e00000000000000000000000000000000'
 const UNKNOWN_MESSAGE = "We couldn't fully check this address."
-const UNDERSTOOD = 'I understand the risk'
 const DEMO_REASON = 'Sample scam address for trying the warning. Sending here loses the ETH.'
 const FLAGGED_ADDRESSES = [SCAM_ADDRESS, OTHER_SCAM_ADDRESS, DEMO_IN_FORM].map((address) =>
   address.toLowerCase(),
@@ -60,10 +62,6 @@ function answerFor(address: string): FakeScamAnswer {
 function givenApi(options: FakeApiOptions = { scamCheckOf: answerFor }) {
   api = installFakeTransferApi(options)
   return api
-}
-
-function riskCheckbox() {
-  return screen.getByRole('checkbox', { name: UNDERSTOOD }) as HTMLInputElement
 }
 
 beforeEach(() => {
@@ -85,11 +83,7 @@ it('shows every reason and its sources, and an unticked "I understand the risk" 
   givenApi()
   const user = userEvent.setup()
   renderWallet(wallet)
-  await user.type(screen.getByLabelText('Recipient'), SCAM_ADDRESS)
-  await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
-
-  await screen.findByText(SCAM_WARNING)
-  await screen.findByText(FEE_SHOWN)
+  await fillFormWithFlaggedRecipient(user, SCAM_ADDRESS)
 
   expect(screen.getByText('Reported for stealing attacks')).toBeTruthy()
   expect(screen.getByText('Reported for phishing activities')).toBeTruthy()
@@ -106,10 +100,7 @@ it('enables Send once the risk is ticked', async () => {
   givenApi()
   const user = userEvent.setup()
   renderWallet(wallet)
-  await user.type(screen.getByLabelText('Recipient'), SCAM_ADDRESS)
-  await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
-  await screen.findByText(SCAM_WARNING)
-  await screen.findByText(FEE_SHOWN)
+  await fillFormWithFlaggedRecipient(user, SCAM_ADDRESS)
 
   await user.click(riskCheckbox())
 
@@ -168,12 +159,10 @@ it('clears the tick when the recipient changes to another flagged address', asyn
   givenApi()
   const user = userEvent.setup()
   renderWallet(wallet)
-  const recipient = screen.getByLabelText('Recipient')
-  await user.type(recipient, SCAM_ADDRESS)
-  await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
-  await screen.findByText(SCAM_WARNING)
+  await fillFormWithFlaggedRecipient(user, SCAM_ADDRESS)
   await user.click(riskCheckbox())
 
+  const recipient = screen.getByLabelText('Recipient')
   await user.clear(recipient)
   await user.type(recipient, OTHER_SCAM_ADDRESS)
 

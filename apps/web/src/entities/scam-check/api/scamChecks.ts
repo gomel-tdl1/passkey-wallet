@@ -6,8 +6,7 @@ import { parseScamCheck, type ScamCheck } from '../model/scamCheck.ts'
 export async function fetchScamCheck(address: Address): Promise<ScamCheck> {
   const response = await fetch(`/api/scam-checks/${address}`)
   if (!response.ok) throw new ApiError(response.status)
-  // A body that is not JSON gives undefined, which the parser refuses like any other wrong answer.
-  const check = parseScamCheck(await response.json().catch(() => undefined))
+  const check = parseScamCheck(await response.json())
   if (!check || check.address.toLowerCase() !== address.toLowerCase()) {
     throw new UnexpectedAnswerError()
   }

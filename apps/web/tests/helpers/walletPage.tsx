@@ -42,6 +42,7 @@ export const SCAM_ANSWER: FakeScamAnswer = {
   ],
 }
 export const SCAM_WARNING = 'This address has been reported as a scam.'
+export const UNDERSTOOD = 'I understand the risk'
 
 export function walletOf(deployedPasskey: TestPasskey): WalletRecord {
   return {
@@ -81,6 +82,10 @@ export async function fillFormWithFlaggedRecipient(user: User, recipient: string
   await screen.findByText(FEE_SHOWN)
 }
 
+export function riskCheckbox() {
+  return screen.getByRole('checkbox', { name: UNDERSTOOD }) as HTMLInputElement
+}
+
 export function isDisabled(name: string): boolean {
   return (screen.getByRole('button', { name }) as HTMLButtonElement).disabled
 }
@@ -88,8 +93,8 @@ export function isDisabled(name: string): boolean {
 export type User = ReturnType<typeof userEvent.setup>
 
 // Fills in the form and waits until the fee is known and Send can be pressed.
-export async function fillFormAndWaitForFee(user: User, amount = '0.01', recipient = RECIPIENT) {
-  await user.type(screen.getByLabelText('Recipient'), recipient)
+export async function fillFormAndWaitForFee(user: User, amount = '0.01') {
+  await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), amount)
   await screen.findByText(FEE_SHOWN)
   await waitFor(() => expect(isDisabled('Send')).toBe(false))

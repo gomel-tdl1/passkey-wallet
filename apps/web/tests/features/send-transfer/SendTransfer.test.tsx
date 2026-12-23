@@ -41,6 +41,7 @@ import {
   MAX_FEE_ETH,
   RECIPIENT,
   renderWallet,
+  riskCheckbox,
   SCAM_ANSWER,
   SCAM_WARNING,
   signsWithTestKey,
@@ -496,7 +497,7 @@ it('does not open the passkey prompt while the recipient is being checked, and s
 
   await user.click(screen.getByRole('button', { name: 'Send' }))
 
-  await screen.findByText('The recipient is still being checked. Press Send again in a moment.')
+  await screen.findByText(CHECKING_MESSAGE)
   expect(signOperation).not.toHaveBeenCalled()
   expect(api.posts).toHaveLength(0)
 
@@ -511,17 +512,12 @@ it('does not open the passkey prompt for a flagged recipient until the risk is t
   givenApi({ scamCheckOf: () => SCAM_ANSWER })
   const user = userEvent.setup()
   renderWallet(wallet)
-  await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
-  await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
-  await screen.findByText(SCAM_WARNING)
-  await screen.findByText(FEE_SHOWN)
-
-  await user.type(screen.getByLabelText('Amount (ETH)'), '{Enter}')
+  await fillFormWithFlaggedRecipient(user, RECIPIENT)
 
   expect(signOperation).not.toHaveBeenCalled()
   expect(isDisabled('Send')).toBe(true)
 
-  await user.click(screen.getByRole('checkbox', { name: 'I understand the risk' }))
+  await user.click(riskCheckbox())
   await user.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(api.posts).toHaveLength(1))
   expect(signOperation).toHaveBeenCalledTimes(1)
