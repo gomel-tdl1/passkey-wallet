@@ -20,9 +20,22 @@ export const ESTIMATED_GAS = {
 export type FakePostAnswer =
   { status: number; message?: string; view?: TransferView['status'] } | Error
 
+// What GET /api/scam-checks/:address answers: a check (200), another status with an optional body,
+// or a network error. A promise lets a test hold the answer back.
+export type FakeScamAnswer =
+  | {
+      decision: 'scam' | 'unknown' | 'not_reported'
+      findings?: { provider: string; reasons: string[]; sources: string[] }[]
+      unavailable?: string[]
+    }
+  | { status: number; body?: unknown }
+  | Error
+
 export type FakeApiOptions = {
   postAnswers?: FakePostAnswer[]
   statusOf?: (hash: Hex) => TransferView | undefined
+  // Read at each call. The default answer is not_reported.
+  scamCheckOf?: (address: string) => FakeScamAnswer | Promise<FakeScamAnswer>
   // When true, the bundler's gas estimate answers with a JSON-RPC error, as a reverted call does.
   estimateFails?: boolean
   // After this many bundler answers, the bundler never answers again.
@@ -33,6 +46,8 @@ export type FakeTransferApi = {
   fetch: ReturnType<typeof stubFetch>
   posts: RpcOperation[]
   bundlerMethods: string[]
+  // Every address asked for a scam check, in order, as the URL had it.
+  scamChecks: string[]
 }
 
 // The page's JSON-RPC hex form, read back into an operation the way the API reads it.
@@ -56,6 +71,8 @@ export function operationFromRpc(rpc: RpcOperation): UserOperation<'0.9'> {
 }
 
 const TRANSFER_PATH = /^\/api\/transfers\/(0x[0-9a-f]{64})$/
+const SCAM_CHECK_PATH = /^\/api\/scam-checks\/(0x[0-9a-fA-F]{40})$/
+const DEFAULT_SCAM_ANSWER: FakeScamAnswer = { decision: 'not_reported' }
 const JSON_RPC_REVERTED = -32500
 
 function feeTier() {
@@ -81,6 +98,7 @@ export function installFakeTransferApi(options: FakeApiOptions = {}): FakeTransf
   const bundlerMethods: string[] = []
   const stored = new Map<Hex, TransferView>()
   const postAnswers = [...(options.postAnswers ?? [])]
+  const scamChecks: string[] = []
 
   function answerPost(body: { operation: RpcOperation }) {
     posts.push(body.operation)
@@ -120,19 +138,44 @@ export function installFakeTransferApi(options: FakeApiOptions = {}): FakeTransf
     return jsonResponse(200, { jsonrpc: '2.0', id: body.id, result })
   }
 
-  fetchMock.mockImplementation(async (input, init) => {
-    const url = String(input)
-    const method = init?.method ?? 'GET'
+  async function answerScamCheck(address: string) {
+    scamChecks.push(address)
+    const answer = await (options.scamCheckOf?.(address) ?? DEFAULT_SCAM_ANSWER)
+    if (answer instanceof Error) throw answer
+    if ('status' in answer) return jsonResponse(answer.status, answer.body ?? { message: 'error' })
+    return jsonResponse(200, {
+      address,
+      decision: answer.decision,
+      findings: answer.findings ?? [],
+      unavailable: answer.unavailable ?? [],
+    })
+  }
+
+  // The routes of the transfer flow. Undefined when the URL is not one of them.
+  function answerTransferRoute(url: string, method: string, body: string) {
     if (url === '/api/bundler') {
-      return answerBundler(JSON.parse(String(init?.body)) as { id: number; method: string })
+      return answerBundler(JSON.parse(body) as { id: number; method: string })
     }
     if (url === '/api/transfers' && method === 'POST') {
-      return answerPost(JSON.parse(String(init?.body)) as { operation: RpcOperation })
+      return answerPost(JSON.parse(body) as { operation: RpcOperation })
     }
     const hash = TRANSFER_PATH.exec(url)?.[1]
     if (hash && method === 'GET') return answerStatus(hash as Hex)
-    throw new Error(`The fake API has no answer for ${method} ${url}`)
-  })
+    return undefined
+  }
 
-  return { fetch: fetchMock, posts, bundlerMethods }
+  // Anything without a route is a test bug, so it fails loudly.
+  async function answerRoute(url: string, method: string, body: string) {
+    const transfer = answerTransferRoute(url, method, body)
+    if (transfer) return transfer
+    const address = SCAM_CHECK_PATH.exec(url)?.[1]
+    if (address && method === 'GET') return answerScamCheck(address)
+    throw new Error(`The fake API has no answer for ${method} ${url}`)
+  }
+
+  fetchMock.mockImplementation(async (input, init) =>
+    answerRoute(String(input), init?.method ?? 'GET', String(init?.body)),
+  )
+
+  return { fetch: fetchMock, posts, bundlerMethods, scamChecks }
 }
