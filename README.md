@@ -128,8 +128,8 @@ To try the warning without risking ETH:
 
 1. Open your wallet and go to the **Send** section.
 2. Choose **Try a scammer address**. It fills Recipient with
-   `0x5Ca1Ab1e00000000000000000000000000000000`, the one address on our demo list. No one controls
-   it, so ETH sent there is lost.
+   `0x5Ca1Ab1e00000000000000000000000000000000`, the one address on our demo list. No one is
+   known to control it, so ETH sent there is lost.
 3. A red box says **This address has been reported as a scam.** Under **Demo list** it gives the
    reason "Sample scam address for trying the warning. Sending here loses the ETH." and
    "Sources: Passkey Wallet demo list".
@@ -148,7 +148,8 @@ The check is advice, not protection:
 - New scam addresses are not in any list yet.
 - GoPlus's lists come mostly from main networks, not Sepolia. Scammers reuse addresses across
   networks, so a report still means something here.
-- The API sends the recipient address to GoPlus. Your IP address and wallet are not sent.
+- The API sends the recipient address to GoPlus, and nothing about your wallet. GoPlus sees the
+  internet address of the computer that runs the API. In a local run, that computer is yours.
 
 ## Troubleshooting
 
