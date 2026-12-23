@@ -159,10 +159,10 @@ The first run of the scam check on `localhost`, by hand, with the steps above.
 - Demo address `0x5Ca1Ab1e00000000000000000000000000000000`: **Try a scammer address** showed the
   warning under **Demo list**, with its reason and source. **Send** stayed disabled until
   **I understand the risk** was ticked.
-- Real address `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`, the address in our recorded GoPlus
-  answer (`apps/api/tests/scam/fixtures/goplus-flagged.json`): the page showed the warning under
-  **GoPlus**, with its reasons and sources. The exact live reasons and sources were not written
-  down, and GoPlus's lists can change.
+- Real address `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`, the address our GoPlus tests use
+  (`apps/api/tests/scam/goplus.test.ts`): the page showed the warning under **GoPlus**, with its
+  reasons and sources. The exact live reasons and sources were not written down, and GoPlus's
+  lists can change.
 - Result reported by the person who ran it: "Everything works."
 
 ## Troubleshooting
