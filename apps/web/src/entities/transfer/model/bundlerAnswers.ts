@@ -1,4 +1,4 @@
-import { readField } from './readField.ts'
+import { readField } from '@/shared/lib/json/index.ts'
 
 export type GasPrice = { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }
 export type GasLimits = {

@@ -1,12 +1,12 @@
 import { ENTRY_POINT_ADDRESS } from '@passkey-wallet/shared'
 import { ApiError, UnexpectedAnswerError } from '@/shared/api/index.ts'
+import { readField } from '@/shared/lib/json/index.ts'
 import {
   type GasLimits,
   type GasPrice,
   parseGasEstimate,
   parseGasPrice,
 } from '../model/bundlerAnswers.ts'
-import { readField } from '../model/readField.ts'
 import type { RpcOperation } from '../model/rpcOperation.ts'
 
 const JSON_RPC_VERSION = '2.0'
