@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Alert, Button } from '@/shared/ui/index.ts'
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
   notice?: string
   canSend: boolean
   balanceEmpty: boolean
+  recipientPanel?: ReactNode
   onSend: () => void
 }
 
@@ -36,6 +38,7 @@ export function SendForm(props: Props) {
           autoComplete="off"
         />
       </label>
+      {props.recipientPanel}
       <label htmlFor="amount" className="flex flex-col gap-1 text-stone-700">
         Amount (ETH)
         <input
