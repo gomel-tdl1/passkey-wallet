@@ -12,7 +12,8 @@ export class DemoListProvider implements ScamProvider {
   readonly name = 'Demo list'
 
   // Compare lower case: viem's isAddressEqual rejects mixed case with a bad checksum.
-  async check(address: Address): Promise<ProviderResult> {
+  // The signal is not needed: this list is in memory and makes no outside request.
+  async check(address: Address, _signal: AbortSignal): Promise<ProviderResult> {
     if (address.toLowerCase() !== DEMO_SCAM_ADDRESS.toLowerCase()) {
       return { status: 'not_reported' }
     }

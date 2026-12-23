@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { decide } from '../../src/scam/decide.ts'
+import { NOT_REPORTED, UNAVAILABLE } from '../helpers/scam.ts'
 
 const flagged = {
   status: 'flagged' as const,
   reasons: ['Reported for stealing attacks'],
   sources: ['SlowMist', 'GoPlus'],
 }
-const notReported = { status: 'not_reported' as const }
-const unavailable = { status: 'unavailable' as const }
 const demoFlagged = {
   status: 'flagged' as const,
   reasons: ['Sample scam address for trying the warning. Sending here loses the ETH.'],
@@ -18,7 +17,7 @@ describe('decide', () => {
   it('is scam when one provider flags it', () => {
     const outcome = decide([
       { provider: 'GoPlus', result: flagged },
-      { provider: 'Demo list', result: notReported },
+      { provider: 'Demo list', result: NOT_REPORTED },
     ])
 
     expect(outcome).toEqual({
@@ -36,7 +35,7 @@ describe('decide', () => {
 
   it('is scam when one flags it and another is unavailable', () => {
     const outcome = decide([
-      { provider: 'GoPlus', result: unavailable },
+      { provider: 'GoPlus', result: UNAVAILABLE },
       { provider: 'Demo list', result: demoFlagged },
     ])
 
@@ -79,8 +78,8 @@ describe('decide', () => {
 
   it('is unknown when none flag it and one is unavailable', () => {
     const outcome = decide([
-      { provider: 'GoPlus', result: unavailable },
-      { provider: 'Demo list', result: notReported },
+      { provider: 'GoPlus', result: UNAVAILABLE },
+      { provider: 'Demo list', result: NOT_REPORTED },
     ])
 
     expect(outcome).toEqual({ decision: 'unknown', findings: [], unavailable: ['GoPlus'] })
@@ -88,8 +87,8 @@ describe('decide', () => {
 
   it('is not_reported when all answer and none flag it', () => {
     const outcome = decide([
-      { provider: 'GoPlus', result: notReported },
-      { provider: 'Demo list', result: notReported },
+      { provider: 'GoPlus', result: NOT_REPORTED },
+      { provider: 'Demo list', result: NOT_REPORTED },
     ])
 
     expect(outcome).toEqual({ decision: 'not_reported', findings: [], unavailable: [] })

@@ -4,7 +4,9 @@ import type { Address } from 'viem'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GoPlusProvider } from '../../src/scam/goplus.ts'
 import { testConfig } from '../helpers/config.ts'
+import { deferred } from '../helpers/fakes.ts'
 import { closeServers, serve } from '../helpers/http.ts'
+import { notAborted } from '../helpers/scam.ts'
 
 const ADDRESS: Address = '0x098B716B8Aaf21512996dC57EB0615e2383E2f96'
 const FLAGGED_ANSWER_PATH = new URL('./fixtures/goplus-flagged.json', import.meta.url)
@@ -23,7 +25,7 @@ async function checkServing(body: string, status = 200) {
     response.setHeader('Content-Type', 'application/json')
     response.end(body)
   })
-  return providerFor(baseUrl).check(ADDRESS)
+  return providerFor(baseUrl).check(ADDRESS, notAborted())
 }
 
 // Serves the recorded answer and keeps the request, for tests about what the provider sends.
@@ -70,7 +72,7 @@ describe('GoPlusProvider', () => {
   it('asks GoPlus with GET, the address in the path, and no query or key', async () => {
     const { baseUrl, received } = await serveRecordingRequest()
 
-    await providerFor(baseUrl).check(ADDRESS)
+    await providerFor(baseUrl).check(ADDRESS, notAborted())
 
     expect(received.request?.method).toBe('GET')
     expect(received.request?.url).toBe(`/api/v1/address_security/${ADDRESS}`)
@@ -81,7 +83,7 @@ describe('GoPlusProvider', () => {
   it('does not double the slash when GOPLUS_URL ends in one', async () => {
     const { baseUrl, received } = await serveRecordingRequest()
 
-    const result = await providerFor(`${baseUrl}/`).check(ADDRESS)
+    const result = await providerFor(`${baseUrl}/`).check(ADDRESS, notAborted())
 
     expect(received.request?.url).toBe(`/api/v1/address_security/${ADDRESS}`)
     expect(result).toMatchObject({ status: 'flagged' })
@@ -90,7 +92,7 @@ describe('GoPlusProvider', () => {
   it('keeps a path in GOPLUS_URL in front of the GoPlus path', async () => {
     const { baseUrl, received } = await serveRecordingRequest()
 
-    await providerFor(`${baseUrl}/goplus`).check(ADDRESS)
+    await providerFor(`${baseUrl}/goplus`).check(ADDRESS, notAborted())
 
     expect(received.request?.url).toBe(`/goplus/api/v1/address_security/${ADDRESS}`)
   })
@@ -241,7 +243,7 @@ describe('GoPlusProvider', () => {
     const baseUrl = await serve(() => {})
     await closeServers()
 
-    const result = await providerFor(baseUrl).check(ADDRESS)
+    const result = await providerFor(baseUrl).check(ADDRESS, notAborted())
 
     expect(result).toEqual({ status: 'unavailable' })
   })
@@ -283,5 +285,38 @@ describe('GoPlusProvider', () => {
 
   it('is named GoPlus', () => {
     expect(providerFor('https://goplus.example.invalid').name).toBe('GoPlus')
+  })
+})
+
+describe('GoPlusProvider: abort signal', () => {
+  it('cancels the request when the signal is aborted, and is unavailable', async () => {
+    const requested = deferred()
+    const closed = deferred()
+    const baseUrl = await serve((_request, response) => {
+      // Never answers. 'close' on the response fires when the client gives up on the request.
+      response.on('close', closed.resolve)
+      requested.resolve()
+    })
+    const controller = new AbortController()
+
+    const pending = providerFor(baseUrl).check(ADDRESS, controller.signal)
+    await requested.promise
+    controller.abort()
+
+    expect(await pending).toEqual({ status: 'unavailable' })
+    await closed.promise
+  })
+
+  it('an already aborted signal gives unavailable, and sends no request', async () => {
+    let received = false
+    const baseUrl = await serve((_request, response) => {
+      received = true
+      response.end(JSON.stringify({ code: 1, message: 'ok', result: {} }))
+    })
+
+    const result = await providerFor(baseUrl).check(ADDRESS, AbortSignal.abort())
+
+    expect(result).toEqual({ status: 'unavailable' })
+    expect(received).toBe(false)
   })
 })

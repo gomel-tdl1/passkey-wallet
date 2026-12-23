@@ -1,6 +1,17 @@
 import type { Address, Hex } from 'viem'
 import { BundlerService, type JsonRpcResponse } from '../../src/bundler/bundler.service.ts'
 import { ChainService } from '../../src/chain/chain.service.ts'
+import type { Clock } from '../../src/common/clock.ts'
+import type { ProviderResult, ScamProvider } from '../../src/scam/provider.ts'
+
+// A promise that a test resolves by hand, so the order of events in a test is fixed.
+export function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 // Lets `parties` callers wait for each other: every call waits until all of them have arrived.
 export function barrier(parties: number): () => Promise<void> {
@@ -79,5 +90,38 @@ export class FakeBundler extends BundlerService {
     const previous = this.answer
     this.answer = async (called, params) =>
       called === method ? answer(params) : previous(called, params)
+  }
+}
+
+// Replaces a scam provider. It records every address asked, and `answer` decides the reply.
+export class FakeScamProvider implements ScamProvider {
+  readonly name: string
+  readonly checked: Address[] = []
+  // Every signal that check received, so a test can see whether it was aborted.
+  readonly signals: AbortSignal[] = []
+  answer: (address: Address, signal: AbortSignal) => Promise<ProviderResult>
+
+  constructor(name: string, result: ProviderResult) {
+    this.name = name
+    this.answer = async () => result
+  }
+
+  check(address: Address, signal: AbortSignal): Promise<ProviderResult> {
+    this.checked.push(address)
+    this.signals.push(signal)
+    return this.answer(address, signal)
+  }
+}
+
+// A clock that only moves when a test says so.
+export class FakeClock implements Clock {
+  time = 0
+
+  now(): number {
+    return this.time
+  }
+
+  advance(ms: number): void {
+    this.time += ms
   }
 }
