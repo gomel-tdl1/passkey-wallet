@@ -104,6 +104,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 **Branch:** `task/003-3-scam-endpoint`
 
+- [x] **Done 2026-12-23:** merged in pull request #21.
+
 - `ScamChecksService` runs every registered provider at the same time, each with a 3-second
   timeout that turns into `unavailable`, then calls `decide`. Each provider gets an `AbortSignal`
   that fires at the timeout, and GoPlus passes it to `fetch`, so the request is cancelled.
