@@ -20,7 +20,7 @@ Query, Vitest. No new dependency.
 
 - GoPlus: `GET {GOPLUS_URL}/api/v1/address_security/{address}`, no API key, no `chain_id`.
   `GOPLUS_URL` is a setting of the API only, in `env.example` as `https://api.gopluslabs.io`.
-- Demo address `0x5CA1AB1E00000000000000000000000000000000`. Reason: "Sample scam address for
+- Demo address `0x5Ca1Ab1e00000000000000000000000000000000`. Reason: "Sample scam address for
   trying the warning. Sending here loses the ETH." Source: "Passkey Wallet demo list".
 - 3-second timeout per provider, 10-minute cache of `flagged` and `not_reported` keyed by the
   lower-case address, `unavailable` never cached, 30 checks per minute per IP address. Each value
@@ -64,6 +64,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 | An unknown GoPlus flag gets the reason "Reported by GoPlus: {field name}" | The spec says every flag counts and the page shows the exact reason. A new GoPlus field should not be lost |
 | The wallet page connects `check-recipient` to `send-transfer` through a prop | Feature-Sliced Design forbids one feature importing another. `send-transfer` takes an optional `useRecipientGuard` hook, and the page passes the one from `check-recipient` |
 | Send pressed during the check shows "The recipient is still being checked. Press Send again in a moment." | The same pattern as the fee that is still being worked out. "One way per job" |
+| The check logic is in `check-recipient/model/useRecipientCheck.ts`, and the `useRecipientGuard` the page passes in is in `check-recipient/ui/useRecipientGuard.tsx` | It returns what the page shows, and `model/` must not import `ui/`. Approved by the user with pull request #22 |
+| The demo address lives once, in `packages/shared/src/scam.ts`, and `readField` moved to `apps/web/src/shared/lib/json/` | "No copied logic": the API and the page share the address, and the new code reuses `readField` within Feature-Sliced Design's rules. Approved by the user with pull request #22 |
 | Five tasks, the last one run by you on `localhost` | Like spec 002's Task 7: the real GoPlus answer is checked by a person, not by CI |
 
 ---

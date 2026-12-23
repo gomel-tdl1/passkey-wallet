@@ -34,7 +34,7 @@ with the reason and the source. The visitor can still send after ticking "I unde
        parse: `unavailable`.
      - The sources are GoPlus's `data_source` list, for example "SlowMist, GoPlus, BlockSec".
    - **Demo list:** a list in our code with one sample address that no one controls,
-     `0x5CA1AB1E00000000000000000000000000000000`. It is flagged with the reason "Sample scam
+     `0x5Ca1Ab1e00000000000000000000000000000000`. It is flagged with the reason "Sample scam
      address for trying the warning. Sending here loses the ETH." and the source "Passkey Wallet
      demo list". It never answers `unavailable`.
 
@@ -115,6 +115,6 @@ with the reason and the source. The visitor can still send after ticking "I unde
 | No `chain_id` in the GoPlus call | Sepolia (11155111) is not in GoPlus's documented chain list. Checked on 2026-12-19: without `chain_id`, the flags are the same as with `chain_id=1`, and `contract_address`, the only chain-specific field, is left out. We never call a main network ourselves |
 | The API calls GoPlus, not the page | Keeps one place for timeouts, caching, the rate limit, and later API keys, as the design's diagram shows |
 | Every GoPlus flag counts, including `mixer` and `sanctioned` | The page shows the exact reason, so the visitor decides. Dropping flags would hide information |
-| Demo address `0x5CA1AB1E00000000000000000000000000000000` | Easy to recognise, and almost certainly owned by no one. ETH sent there is lost, which the reason says |
+| Demo address `0x5Ca1Ab1e00000000000000000000000000000000` | Easy to recognise, and almost certainly owned by no one. ETH sent there is lost, which the reason says. Written in its checksum form (EIP-55), the only mixed-case form the form accepts; corrected on 2026-12-23 |
 | 3-second timeout, 10-minute cache, 30 checks per minute | Short enough not to hold up the form, long enough to spare GoPlus while one visitor types and retries |
 | No learning page | The scam check is not one of the topics in `docs/learn/README.md`. You decide if it should be |
