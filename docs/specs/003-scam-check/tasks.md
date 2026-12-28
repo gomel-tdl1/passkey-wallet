@@ -154,6 +154,8 @@ Inputs or failures the spec implies but does not spell out. Each has a test in t
 
 **Branch:** `task/003-5-localhost-run`
 
+- [x] **Done 2026-12-28:** merged in pull request #23. The user ran it on `localhost` on 2026-12-23 and reported "Everything works". The real address came from our GoPlus tests, not from GoPlus examples, which none of the pages checked showed.
+
 - The README gets a short "Scam check" section: how to try the demo address, and that the check is
   advice, not protection.
 - The user runs the app. "Try a scammer address" shows the warning. A real address that GoPlus
