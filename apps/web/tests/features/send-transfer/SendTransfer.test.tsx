@@ -1,7 +1,6 @@
 import {
   buildOperation,
   encodeInitData,
-  encodeWebAuthnSignature,
   etherscanTransactionUrl,
   FACTORY_ADDRESS,
   getOperationHash,
@@ -9,32 +8,46 @@ import {
   verifyOperationSignature,
   type WalletRecord,
 } from '@passkey-wallet/shared'
-import {
-  newPasskey,
-  signChallenge as signWithKey,
-  type TestPasskey,
-} from '@passkey-wallet/shared/testing'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { newPasskey, type TestPasskey } from '@passkey-wallet/shared/testing'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { parseEther } from 'viem'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QueryProvider } from '@/app/providers/QueryProvider.tsx'
 import { readBalance } from '@/entities/wallet/api/chainReads.ts'
 import { readIsDeployed, readNonce } from '@/entities/wallet/index.ts'
+import { SendTransfer } from '@/features/send-transfer/index.ts'
 import {
   QUOTE_MAX_AGE_MS,
   QUOTE_REFRESH_MS,
 } from '@/features/send-transfer/model/useTransferQuote.ts'
-import { WalletPage } from '@/pages/wallet/index.ts'
 import { isPasskeySupported, signOperation } from '@/shared/lib/passkey/index.ts'
 import {
   ESTIMATED_GAS,
   FAST_FEES,
   type FakeApiOptions,
+  type FakeScamAnswer,
   type FakeTransferApi,
   installFakeTransferApi,
   operationFromRpc,
 } from '../../helpers/fakeTransferApi.ts'
+import {
+  ADDRESS,
+  FEE_SHOWN,
+  fillFormAndWaitForFee,
+  fillFormWithFlaggedRecipient,
+  givenChain,
+  isDisabled,
+  MAX_FEE_ETH,
+  RECIPIENT,
+  renderWallet,
+  riskCheckbox,
+  SCAM_ANSWER,
+  SCAM_WARNING,
+  signsWithTestKey,
+  type User,
+  walletOf,
+} from '../../helpers/walletPage.tsx'
 
 vi.mock('@/shared/lib/passkey/index.ts', async (importOriginal) => {
   const { withMockedPasskeys } = await import('../../helpers/passkeyModule.ts')
@@ -48,14 +61,9 @@ vi.mock('@/entities/wallet/api/chainReads.ts', async (importOriginal) => {
   )
 })
 
-const PASSKEY_ID = 'passkey-1'
-const ADDRESS = `0x${'cd'.repeat(20)}` as const
-const RECIPIENT = `0x${'11'.repeat(20)}` as const
 const TX_HASH = `0x${'ab'.repeat(32)}` as const
 const ETHERSCAN_ADDRESS_URL = `https://sepolia.etherscan.io/address/${ADDRESS}`
-// The fee of the fake estimate at the fast tier: (120k + 620k + 60k) gas at 3 gwei. The 620k includes
-// the padding for the placeholder signature.
-const MAX_FEE_ETH = '0.0024'
+const CHECKING_MESSAGE = 'The recipient is still being checked. Press Send again in a moment.'
 const SUCCEEDED_MESSAGE = 'Transfer sent.'
 const FAILED_MESSAGE = 'Transfer failed. Only the network fee was spent.'
 const NOT_SENT_MESSAGE = 'Not sent. No ETH was spent.'
@@ -69,53 +77,9 @@ let passkey: TestPasskey
 let wallet: WalletRecord
 let api: FakeTransferApi
 
-function walletOf(deployedPasskey: TestPasskey): WalletRecord {
-  return {
-    passkeyId: PASSKEY_ID,
-    publicKeyX: deployedPasskey.x,
-    publicKeyY: deployedPasskey.y,
-    address: ADDRESS,
-  }
-}
-
-// The passkey signs the operation's hash with the test's key, as Face ID would.
-function signsWithTestKey() {
-  vi.mocked(signOperation).mockImplementation(async (operation) => {
-    return encodeWebAuthnSignature(signWithKey(passkey.privateKey, getOperationHash(operation)))
-  })
-}
-
-function givenChain({ balance, deployed = true }: { balance: string; deployed?: boolean }) {
-  vi.mocked(readBalance).mockResolvedValue(parseEther(balance))
-  vi.mocked(readNonce).mockResolvedValue(0n)
-  vi.mocked(readIsDeployed).mockResolvedValue(deployed)
-}
-
 function givenApi(options: FakeApiOptions = {}) {
   api = installFakeTransferApi(options)
   return api
-}
-
-function renderWallet() {
-  return render(
-    <QueryProvider>
-      <WalletPage wallet={wallet} />
-    </QueryProvider>,
-  )
-}
-
-function isDisabled(name: string): boolean {
-  return (screen.getByRole('button', { name }) as HTMLButtonElement).disabled
-}
-
-type User = ReturnType<typeof userEvent.setup>
-
-// Fills in the form and waits until the fee is known and Send can be pressed.
-async function fillFormAndWaitForFee(user: User, amount = '0.01') {
-  await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
-  await user.type(screen.getByLabelText('Amount (ETH)'), amount)
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
-  await waitFor(() => expect(isDisabled('Send')).toBe(false))
 }
 
 async function sendOnce(user: User, amount?: string) {
@@ -132,7 +96,7 @@ beforeEach(() => {
   passkey = newPasskey()
   wallet = walletOf(passkey)
   givenChain({ balance: '1' })
-  signsWithTestKey()
+  signsWithTestKey(passkey)
 })
 
 afterEach(() => {
@@ -148,7 +112,7 @@ afterEach(() => {
 it('keeps Send disabled while the balance is empty', async () => {
   givenChain({ balance: '0' })
   givenApi()
-  renderWallet()
+  renderWallet(wallet)
 
   await screen.findByText('0 ETH')
   expect(isDisabled('Send')).toBe(true)
@@ -157,7 +121,7 @@ it('keeps Send disabled while the balance is empty', async () => {
 it('shows the fee as the most it can cost, paid by you', async () => {
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await fillFormAndWaitForFee(user)
 
@@ -168,7 +132,7 @@ it('explains that there is not enough ETH, with the numbers, and does not open t
   givenChain({ balance: '0.005' })
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -182,7 +146,7 @@ it('explains not enough ETH from the amount alone when the fee cannot be worked 
   givenChain({ balance: '0.005' })
   givenApi({ estimateFails: true })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
@@ -197,7 +161,7 @@ it('shows a plain message when the fee cannot be worked out, and Try again works
   const options: FakeApiOptions = { estimateFails: true }
   givenApi(options)
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
   await user.type(screen.getByLabelText('Recipient'), RECIPIENT)
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
 
@@ -205,13 +169,13 @@ it('shows a plain message when the fee cannot be worked out, and Try again works
   options.estimateFails = false
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await screen.findByText(new RegExp(`Network fee: up to ${MAX_FEE_ETH} ETH`))
+  await screen.findByText(FEE_SHOWN)
 })
 
 it('does not open the passkey prompt for a recipient that is not an address', async () => {
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
   await user.type(screen.getByLabelText('Recipient'), '0x1234')
   await user.type(screen.getByLabelText('Amount (ETH)'), '0.01')
 
@@ -226,7 +190,7 @@ it('sends a transfer and shows the Etherscan link once the status is succeeded',
     statusOf: (hash) => ({ hash, status: 'succeeded', transactionHash: TX_HASH }),
   })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -247,7 +211,7 @@ it('builds the Etherscan link from the transaction hash, not from a URL the serv
     }),
   })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -260,7 +224,7 @@ it('builds the Etherscan link from the transaction hash, not from a URL the serv
 it('says it is waiting for a block while pending, with an Etherscan link to the wallet', async () => {
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -274,7 +238,7 @@ it('says it is waiting for a block while pending, with an Etherscan link to the 
 it('does not start a second transfer while one is waiting for a block', async () => {
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
   await sendOnce(user)
   await screen.findByText(WAITING_MESSAGE)
 
@@ -291,7 +255,7 @@ it('says the transfer failed and that only the network fee was spent', async () 
     }),
   })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -302,7 +266,7 @@ it('says the transfer failed and that only the network fee was spent', async () 
 it('says nothing was sent when a failed transfer has no transaction', async () => {
   givenApi({ statusOf: (hash) => ({ hash, status: 'failed', failureReason: 'refused' }) })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -313,7 +277,7 @@ it('says nothing was sent when a failed transfer has no transaction', async () =
 it('says nothing was sent when the server answers 200 with a failed transfer that has no transaction', async () => {
   givenApi({ postAnswers: [{ status: 200, view: 'failed' }] })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -331,7 +295,7 @@ it.each([
   async (status, text) => {
     givenApi({ postAnswers: [{ status }] })
     const user = userEvent.setup()
-    renderWallet()
+    renderWallet(wallet)
 
     await sendOnce(user)
 
@@ -344,7 +308,7 @@ it('uses a fresh fee and nonce for the next Send after a refusal', async () => {
   vi.mocked(readNonce).mockResolvedValueOnce(0n).mockResolvedValue(1n)
   givenApi({ postAnswers: [{ status: 422 }] })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
   await sendOnce(user)
   await screen.findByText(/Nothing was sent/)
 
@@ -361,7 +325,7 @@ it('uses a fresh fee and nonce for the next Send after a refusal', async () => {
 it('does not sign again after a network error on POST, and follows the transfer by its hash', async () => {
   givenApi({ postAnswers: [new TypeError('Failed to fetch')] })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -376,7 +340,7 @@ it('does not sign again after a network error on POST, and follows the transfer 
 it('sends the same signed operation again when the visitor asks, without a new passkey prompt', async () => {
   givenApi({ postAnswers: [{ status: 503 }] })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
   await sendOnce(user)
   await screen.findByText(/could not tell whether the transfer was sent/)
 
@@ -393,7 +357,7 @@ it('returns to the form with no error and posts nothing when the visitor cancels
   )
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
 
@@ -406,7 +370,7 @@ it('sends the first transfer with the factory data that deploys the wallet', asy
   givenChain({ balance: '1', deployed: false })
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
   await screen.findByText(WAITING_MESSAGE)
@@ -417,7 +381,7 @@ it('sends the first transfer with the factory data that deploys the wallet', asy
 it('leaves the factory data out of a later transfer', async () => {
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
   await screen.findByText(WAITING_MESSAGE)
@@ -429,7 +393,7 @@ it('posts an operation that the wallet accepts, and that equals buildOperation w
   givenChain({ balance: '1', deployed: false })
   givenApi({ postAnswers: [{ status: 202 }] })
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
   await screen.findByText(WAITING_MESSAGE)
@@ -462,7 +426,7 @@ it('sends the nonce the chain reports, not a fixed one', async () => {
   vi.mocked(readNonce).mockResolvedValue(5n)
   givenApi()
   const user = userEvent.setup()
-  renderWallet()
+  renderWallet(wallet)
 
   await sendOnce(user)
   await screen.findByText(WAITING_MESSAGE)
@@ -474,7 +438,7 @@ it('asks the bundler for a fresh fee on the refresh interval', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   givenApi()
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  renderWallet()
+  renderWallet(wallet)
   await fillFormAndWaitForFee(user)
   const before = bundlerCallsOf(PRICE_METHOD)
 
@@ -488,7 +452,7 @@ it('shows the failure and Try again once the fee cannot be refreshed past its ma
   const options: FakeApiOptions = {}
   givenApi(options)
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  renderWallet()
+  renderWallet(wallet)
   await fillFormAndWaitForFee(user)
   options.estimateFails = true
   await vi.advanceTimersByTimeAsync(QUOTE_MAX_AGE_MS + QUOTE_REFRESH_MS)
@@ -509,7 +473,7 @@ it('refuses to sign with a fee that is older than the maximum age, and says so',
   vi.useFakeTimers({ shouldAdvanceTime: true })
   givenApi({ bundlerAnswersBeforeHang: 2 })
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  renderWallet()
+  renderWallet(wallet)
   await fillFormAndWaitForFee(user)
   await vi.advanceTimersByTimeAsync(QUOTE_MAX_AGE_MS + 1_000)
 
@@ -517,4 +481,131 @@ it('refuses to sign with a fee that is older than the maximum age, and says so',
 
   await screen.findByText(FEE_UPDATING)
   expect(signOperation).not.toHaveBeenCalled()
+})
+
+it('does not open the passkey prompt while the recipient is being checked, and says why', async () => {
+  let release!: (answer: FakeScamAnswer) => void
+  givenApi({
+    scamCheckOf: () =>
+      new Promise((resolve) => {
+        release = resolve
+      }),
+  })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+
+  await screen.findByText(CHECKING_MESSAGE)
+  expect(signOperation).not.toHaveBeenCalled()
+  expect(api.posts).toHaveLength(0)
+
+  release({ decision: 'not_reported' })
+  await waitFor(async () => {
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(signOperation).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('does not open the passkey prompt for a flagged recipient until the risk is ticked', async () => {
+  givenApi({ scamCheckOf: () => SCAM_ANSWER })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormWithFlaggedRecipient(user, RECIPIENT)
+
+  expect(signOperation).not.toHaveBeenCalled()
+  expect(isDisabled('Send')).toBe(true)
+
+  await user.click(riskCheckbox())
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(api.posts).toHaveLength(1))
+  expect(signOperation).toHaveBeenCalledTimes(1)
+})
+
+it('sends without a scam check when the page gives no recipient guard', async () => {
+  givenApi()
+  const user = userEvent.setup()
+  render(
+    <QueryProvider>
+      <SendTransfer wallet={wallet} />
+    </QueryProvider>,
+  )
+
+  await sendOnce(user)
+
+  await waitFor(() => expect(api.posts).toHaveLength(1))
+  expect(api.scamChecks).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: 'Try a scammer address' })).toBeNull()
+})
+
+it('does not open the passkey prompt when the form is submitted for an unticked flagged recipient', async () => {
+  givenApi({ scamCheckOf: () => SCAM_ANSWER })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormWithFlaggedRecipient(user, RECIPIENT)
+
+  fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form') as HTMLFormElement)
+
+  expect(signOperation).not.toHaveBeenCalled()
+  expect(api.posts).toHaveLength(0)
+})
+
+it('does not open the passkey prompt when the form is submitted while the recipient is being checked', async () => {
+  givenApi({ scamCheckOf: () => new Promise(() => {}) })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+
+  fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form') as HTMLFormElement)
+
+  await screen.findByText(CHECKING_MESSAGE)
+  expect(signOperation).not.toHaveBeenCalled()
+})
+
+it('removes the still-being-checked message once the check answers', async () => {
+  let release!: (answer: FakeScamAnswer) => void
+  givenApi({
+    scamCheckOf: () =>
+      new Promise((resolve) => {
+        release = resolve
+      }),
+  })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(CHECKING_MESSAGE)
+
+  release(SCAM_ANSWER)
+
+  await screen.findByText(SCAM_WARNING)
+  expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull()
+})
+
+it('does not show the still-being-checked message for a new recipient that Send was not pressed for', async () => {
+  const OTHER_RECIPIENT = `0x${'44'.repeat(20)}`
+  let release!: (answer: FakeScamAnswer) => void
+  givenApi({
+    scamCheckOf: (address) =>
+      address.toLowerCase() === RECIPIENT
+        ? new Promise((resolve) => {
+            release = resolve
+          })
+        : new Promise(() => {}),
+  })
+  const user = userEvent.setup()
+  renderWallet(wallet)
+  await fillFormAndWaitForFee(user)
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(CHECKING_MESSAGE)
+  release({ decision: 'not_reported' })
+  await waitFor(() => expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull())
+
+  const recipient = screen.getByLabelText('Recipient')
+  await user.clear(recipient)
+  await user.type(recipient, OTHER_RECIPIENT)
+  await waitFor(() => expect(api.scamChecks).toContain(OTHER_RECIPIENT))
+
+  expect(screen.queryByText(CHECKING_MESSAGE)).toBeNull()
 })

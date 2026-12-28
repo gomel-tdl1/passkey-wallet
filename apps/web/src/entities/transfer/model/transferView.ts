@@ -1,6 +1,6 @@
 import { BYTES32_HEX_PATTERN } from '@passkey-wallet/shared'
 import type { Hex } from 'viem'
-import { readField } from './readField.ts'
+import { readField } from '@/shared/lib/json/index.ts'
 
 export type TransferStatus = 'pending' | 'succeeded' | 'failed'
 

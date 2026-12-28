@@ -10,6 +10,7 @@ const settingsSchema = z.object({
   DATABASE_URL: z.url(),
   SEPOLIA_RPC_URL: z.url(),
   BUNDLER_URL: z.url(),
+  GOPLUS_URL: z.url(),
   API_PORT: z.coerce.number().int().min(MIN_PORT).max(MAX_PORT).default(DEFAULT_API_PORT),
 })
 
@@ -17,6 +18,7 @@ export type Config = {
   databaseUrl: string
   sepoliaRpcUrl: string
   bundlerUrl: string
+  goplusUrl: string
   apiPort: number
 }
 
@@ -34,6 +36,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     databaseUrl: result.data.DATABASE_URL,
     sepoliaRpcUrl: result.data.SEPOLIA_RPC_URL,
     bundlerUrl: result.data.BUNDLER_URL,
+    goplusUrl: result.data.GOPLUS_URL,
     apiPort: result.data.API_PORT,
   }
 }
